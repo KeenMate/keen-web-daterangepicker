@@ -1,0 +1,106 @@
+LIVEVIEW EVENTS
+===============
+
+By default `<.web_daterangepicker>` is a pure render — no server events. Opt in by
+setting hook={true}; the KeenWebDaterangepickerHook then forwards the component's
+DOM events to your LiveView.
+
+    <.web_daterangepicker
+      id="stay"
+      hook={true}
+      selection_mode="range"
+    />
+
+hook VALUES
+-----------
+  hook={true}     -> resolves to the bundled "KeenWebDaterangepickerHook"
+  hook="MyHook"   -> a custom hook name you registered yourself
+  hook={false} / omitted -> no hook, no events (plain HEEx)
+
+Requires the hook JS to be loaded and registered on your LiveSocket (see
+getting-started.txt / installer.txt).
+
+EVENTS FORWARDED TO THE SERVER
+------------------------------
+Three events, each matched by name in handle_event/3. Match on "id" to route when
+a page has several pickers.
+
+  "web_daterangepicker:change"        - the committed value changed (use this for
+                                        authoritative state)
+                                        payload: %{"id" => id, "value" => value}
+  "web_daterangepicker:select"        - a date was selected (the raw date-select;
+                                        fires as the user picks, before "change"
+                                        settles in some modes)
+                                        payload: %{"id" => id, "value" => value}
+  "web_daterangepicker:custom_action" - a custom action button was clicked
+                                        (upstream custom-action event)
+                                        payload: %{"id" => id, "data" => data}
+
+where `value` is the upstream formattedValue — a "YYYY-MM-DD" string in single
+mode, or a range string like "2026-04-30 - 2026-05-04" in range mode. INLINE pickers
+(positioning_mode="inline") have no text input, so upstream reports an empty
+formattedValue; the hook then derives `value` from the selected dates (local
+"YYYY-MM-DD", never a timezone-shifting toISOString), so a hooked inline picker
+still forwards a real value. `data`
+is the clicked button's data-* attribute map (upstream v2.0.0 changed the
+custom-action detail to { data, picker } — the hook forwards only `data`).
+
+USE "change" for authoritative state — it reflects the settled value. Use "select"
+if you want the moment-of-pick signal.
+
+DATES ARE STRINGS, NOT TIMESTAMPS
+---------------------------------
+This is a calendar-date picker. Keep `value` as the "YYYY-MM-DD" string end to
+end. Do NOT convert with toISOString() — that shifts the day for users east/west
+of UTC. Parse to a Date struct only at the edges (Date.from_iso8601/1) if you need
+date arithmetic, and format back to "YYYY-MM-DD".
+
+HANDLING THEM
+-------------
+    # authoritative: the committed value
+    def handle_event("web_daterangepicker:change", %{"id" => "stay", "value" => value}, socket) do
+      {:noreply, assign(socket, :stay, value)}
+    end
+
+    # moment-of-pick signal
+    def handle_event("web_daterangepicker:select", %{"id" => "stay", "value" => value}, socket) do
+      {:noreply, update(socket, :audit, &[{:picked, value} | &1])}
+    end
+
+    # a custom action button
+    def handle_event("web_daterangepicker:custom_action", %{"id" => "stay", "data" => data}, socket) do
+      # data is the button's data-* map, e.g. %{"startDate" => "2026-05-01", ...}
+      {:noreply, socket}
+    end
+
+ROUTING MULTIPLE WIDGETS
+------------------------
+Match different ids in separate clauses:
+
+    def handle_event("web_daterangepicker:change", %{"id" => "checkin", "value" => v}, socket), do: ...
+    def handle_event("web_daterangepicker:change", %{"id" => "checkout", "value" => v}, socket), do: ...
+
+A common catch-all to ignore the rest:
+
+    def handle_event("web_daterangepicker:" <> _kind, _payload, socket), do: {:noreply, socket}
+
+IMPORTANT
+---------
+- Updating an assign in handle_event does NOT push the new value back to the
+  element — the element already reflects the user's pick. To CHANGE what the
+  element shows (correct/reset the value, tighten min/max, swap disabled dates)
+  you must push explicitly with push_update/3 (see server-updates.txt). This is
+  because the element renders phx-update="ignore".
+- The property-only JSON inputs (special_dates, custom_strings) are applied by
+  this same hook on mount, so they need hook={true} too. (month_names /
+  weekday_names are native attributes since rc03 — no hook.) See
+  dates-and-special-dates.txt.
+- EVENTS are wrapped; CALLBACKS are not. The hook forwards the three DOM events
+  above to the server. Upstream's JS CALLBACKS (getDateMetadataCallback,
+  renderDayCallback, badgeTooltipCallback, beforeDateSelectCallback, …) are
+  functions and can't cross to the server — set them in your OWN client-side
+  phx-hook (cookbook.txt recipe 13). This is how dynamic per-day badges/pricing
+  is done (the wrapper handles declarative attrs + static special_dates + events).
+
+See also: server-updates.txt, cookbook.txt (cascade, reset, i18n switch, recipe 13
+dynamic per-day badges).

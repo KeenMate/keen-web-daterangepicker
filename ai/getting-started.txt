@@ -1,0 +1,124 @@
+GETTING STARTED
+===============
+
+keen_web_daterangepicker is a Phoenix LiveView wrapper for the
+@keenmate/web-daterangepicker custom element. One package covers plain HEEx AND
+LiveView. The upstream JS + CSS are bundled in the Hex package — no `npm install`.
+
+Bundled upstream version at runtime:
+  Keenmate.WebDaterangepicker.upstream_version()  #=> "2.0.0-rc03"
+
+1. INSTALL (Hex)
+----------------
+In mix.exs:
+
+    def deps do
+      [
+        {:keen_web_daterangepicker, "~> 1.0.0-rc"}
+      ]
+    end
+
+NOTE ON THE CONSTRAINT: only 1.0.0-rc.* is published so far. A plain `~> 1.0`
+SKIPS pre-releases (SemVer), so until 1.0.0 is final you must opt into the
+release candidate with `~> 1.0.0-rc` (or pin an exact version). Then:
+
+    mix deps.get
+
+2. WIRE UP THE ASSETS
+---------------------
+The bundled JS and CSS live in this library's priv/static/. Three ways to load
+them — pick ONE.
+
+OPTION A — the installer (recommended for standard esbuild Phoenix apps):
+
+    mix keen_web_daterangepicker.install
+
+It edits assets/js/app.js (imports + LiveSocket hook registration) and
+assets/css/app.css (stylesheet import), idempotently. Pass --dry-run to preview.
+See installer.txt.
+
+OPTION B — import from deps/ by hand (esbuild, the Phoenix default):
+
+    // assets/js/app.js
+    import KeenWebDaterangepickerHook from "../../deps/keen_web_daterangepicker/priv/static/keen_web_daterangepicker_hook.js";
+    import "../../deps/keen_web_daterangepicker/priv/static/daterangepicker.js";
+
+    let liveSocket = new LiveSocket("/live", Socket, {
+      hooks: { KeenWebDaterangepickerHook },
+      params: { _csrf_token: csrfToken }
+    });
+
+    /* assets/css/app.css */
+    @import "../../deps/keen_web_daterangepicker/priv/static/daterangepicker.css";
+
+OPTION C — serve straight from the dep's priv/static via Plug.Static:
+
+    # endpoint.ex
+    plug Plug.Static,
+      at: "/keen_web_daterangepicker",
+      from: {:keen_web_daterangepicker, "priv/static"},
+      gzip: false,
+      only: ~w(daterangepicker.js daterangepicker.css keen_web_daterangepicker_hook.js)
+
+Then reference /keen_web_daterangepicker/daterangepicker.js from a
+<script type="module"> and the CSS from a <link>.
+(Keenmate.WebDaterangepicker.asset_path/1 gives the on-disk path of a bundled
+file if a setup task needs to copy it.)
+
+NOTE ON THE CSS: the component injects its own styles into its Shadow DOM, so the
+CSS import is only strictly required for positioning_mode="inline" (which renders
+in light DOM) and for overriding theme variables at document level. Importing it
+is harmless and recommended.
+
+WHEN DO I NEED THE HOOK JS?
+- The hook (keen_web_daterangepicker_hook.js + registering
+  KeenWebDaterangepickerHook) is needed for: hook={true} events, push_update/3,
+  form integration (the hidden-input sync), and the property-only JSON inputs
+  special_dates / custom_strings. (month_names / weekday_names are native
+  pipe-delimited attributes since rc03 — no hook.) For a plain declarative picker
+  in a dead view you can load just daterangepicker.js + daterangepicker.css.
+
+3. IMPORT THE COMPONENT
+-----------------------
+In the module that renders templates (a LiveView, a LiveComponent, or your
+MyAppWeb `html_helpers/0` so every template gets it):
+
+    import Keenmate.WebDaterangepicker.Components
+
+4. FIRST RENDER
+---------------
+Declarative (no JavaScript, works in a dead view):
+
+    <.web_daterangepicker
+      id="checkin"
+      placeholder="Pick a date"
+      min_date="2026-01-01"
+      max_date="2026-12-31"
+    />
+
+Date range with two months:
+
+    <.web_daterangepicker
+      id="stay"
+      selection_mode="range"
+      visible_months_count={2}
+      disabled_weekdays={[0, 6]}
+    />
+
+LiveView-reactive (opt in with hook={true}):
+
+    <.web_daterangepicker id="stay" hook={true} selection_mode="range" />
+
+    # in the LiveView
+    def handle_event("web_daterangepicker:change", %{"id" => "stay", "value" => value}, socket) do
+      {:noreply, assign(socket, :stay, value)}   # value is a "YYYY-MM-DD - YYYY-MM-DD" string
+    end
+
+See: component-reference.txt (attributes), liveview-events.txt (events),
+dates-and-special-dates.txt (value shapes), restrictions.txt (min/max/disabled),
+dead-views-and-ssr.txt (no-LiveView usage).
+
+VERSIONING
+----------
+keen_web_daterangepicker versions are INDEPENDENT of @keenmate/web-daterangepicker.
+The bundled upstream is reported by Keenmate.WebDaterangepicker.upstream_version/0.

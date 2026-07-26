@@ -1,0 +1,137 @@
+DATES, VALUES & SPECIAL DATES
+=============================
+
+THE VALUE IS A STRING
+---------------------
+<web-daterangepicker> is a CALENDAR-DATE picker — it deals in days, not moments.
+
+  single mode:   "2026-04-30"
+  range mode:    "2026-04-30 - 2026-05-04"   (upstream formattedValue)
+  multiple mode: a comma/joined list of "YYYY-MM-DD" values
+  time/datetime: the value also carries the time part per the format masks
+
+Set the initial value with `value=`:
+
+    <.web_daterangepicker id="checkin" value="2026-04-30" />
+    <.web_daterangepicker id="stay" selection_mode="range" value="2026-04-30 - 2026-05-04" />
+
+CRITICAL: keep dates as strings end to end. Do NOT call toISOString() anywhere —
+it converts to UTC and shifts the day for users east/west of UTC. If you need date
+math on the server, parse with Date.from_iso8601/1 and format back to "YYYY-MM-DD".
+
+FORMAT MASKS
+------------
+  date_format_mask     - how values PARSE and serialize ("YYYY-MM-DD", "DD.MM.YYYY")
+  display_format_mask  - a localized hint shown to the user (also the default
+                         placeholder); validation still uses date_format_mask
+  time_format_mask / display_time_format_mask - same split for the time part
+
+Keep date_format_mask as "YYYY-MM-DD" on the wire and use display_format_mask for
+human-facing formatting; that keeps server parsing trivial.
+
+SPECIAL DATES (holidays, events, prices)
+----------------------------------------
+Decorate specific days with a badge, tooltips, and CSS classes. `special_dates` is
+a PROPERTY-ONLY input upstream, so the wrapper ships it as JSON and the hook
+applies it — it REQUIRES hook={true}.
+
+    <.web_daterangepicker
+      id="calendar"
+      hook={true}
+      special_dates={[
+        %{date: "2026-12-25", badge_text: "🎄", day_tooltip: "Christmas", day_class: "holiday"},
+        %{date: "2026-07-04", badge_text: "🎆", day_tooltip: "Independence Day", day_class: "holiday"}
+      ]}
+    />
+
+For a large or dynamic set (per-night prices, availability), push it:
+
+    Keenmate.WebDaterangepicker.push_update(socket, "calendar", special_dates: price_calendar(listing))
+
+special_dates is STATIC data — a list you know ahead, or compute on the server and
+push. When a badge/class/tooltip is a per-day FUNCTION of the date (derive a nightly
+price from the weekday, live availability), that's upstream's getDateMetadataCallback
+— a JS callback the wrapper does NOT wrap (functions can't cross to the server). Set
+it in a small client-side phx-hook: see cookbook.txt recipe 13.
+
+SPECIAL-DATE MEMBER KEYS
+------------------------
+Each special-date map can carry these roles. The keys default to upstream's
+canonical camelCase names; point the *_member attrs at your own keys if your data
+differs (so you don't reshape it):
+
+  role              default key    member attr (default)
+  ----------------  -------------  -----------------------------------
+  date              date           date_member          ("date")
+  badge label       badgeText      badge_text_member    ("badgeText")
+  badge css class   badgeClass     badge_class_member   ("badgeClass")
+  day css class     dayClass       day_class_member     ("dayClass")
+  badge tooltip     badgeTooltip   badge_tooltip_member ("badgeTooltip")
+  day tooltip       dayTooltip     day_tooltip_member   ("dayTooltip")
+  disabled flag     isDisabled     is_disabled_member   ("isDisabled")
+
+In HEEx you can write snake_case map keys (badge_text:, day_tooltip:, day_class:)
+— the defaults above already match the canonical shape, and the JSON encoder
+carries whatever keys you provide. Use `day_class` to hook your own CSS:
+
+    /* app.css */
+    web-daterangepicker { /* day_class values land as classes on the day cell */ }
+
+LOCALIZATION / i18n
+-------------------
+Three inputs, three scopes:
+
+  locale         - a BCP-47 string ("de-DE", "cs-CZ"). Drives built-in month/day
+                   names and number/date formatting. ATTRIBUTE-only upstream (no
+                   property setter) — push_update falls back to setAttribute.
+                   Default "auto" (detect from the browser).
+
+  custom_strings - a MAP overriding UI labels (today, clear, apply, preview, day,
+                   days, night, nights, time, now, am, pm, hours, minutes,
+                   seconds). PROPERTY-only -> shipped as JSON, needs hook={true}.
+                   Use it to translate into a language the component doesn't ship,
+                   or to reword any label.
+
+  month_names    - a 12-element LIST overriding month names (index 0 = January,
+                   matching Date.getMonth()). Native pipe-delimited `month-names`
+                   attribute since upstream rc03 -> NO hook needed. Pair with
+                   custom_strings to fully localize a non-built-in language.
+
+  weekday_names  - a 7-element LIST overriding weekday header labels. INDEXED FROM
+                   SUNDAY (index 0 = Sunday .. 6 = Saturday, matching Date.getDay());
+                   week_start_day only rotates the display, never this mapping. Native
+                   pipe-delimited `weekday-names` attribute since upstream rc03 -> NO
+                   hook needed. (New upstream option, closes the asymmetry with
+                   month_names.) A list without exactly 7 non-empty entries is ignored
+                   by upstream (locale names used) with a console.warn.
+
+Declarative (fixed language) — month_names / weekday_names need no hook; custom_strings
+still does (it's a property-only JSON input):
+
+    <.web_daterangepicker
+      id="cal"
+      hook={true}
+      locale="cs-CZ"
+      custom_strings={%{today: "Dnes", clear: "Vymazat", apply: "Použít"}}
+      month_names={~w(Leden Únor Březen Duben Květen Červen Červenec Srpen Září Říjen Listopad Prosinec)}
+      weekday_names={~w(Ne Po Út St Čt Pá So)}
+    />
+
+Runtime switch — push all three together (cookbook.txt has the full locale-switch
+demo):
+
+    Keenmate.WebDaterangepicker.push_update(socket, "cal",
+      locale: "de-DE",
+      placeholder: "TT.MM.JJJJ",
+      custom_strings: %{today: "Heute", clear: "Löschen", apply: "Übernehmen"},
+      month_names: ~w(Januar Februar März April Mai Juni Juli August September Oktober November Dezember),
+      weekday_names: ~w(So Mo Di Mi Do Fr Sa)
+    )
+
+DYNAMIC VALUES
+--------------
+- At render (dead view): bind value={@value} and re-render normally.
+- In LiveView AFTER mount: because of phx-update="ignore", re-rendering won't push
+  a new value — use push_update(socket, id, value: v). See server-updates.txt.
+
+See also: component-reference.txt, restrictions.txt, server-updates.txt, forms.txt.

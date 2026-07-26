@@ -1,0 +1,69 @@
+FORM INTEGRATION
+================
+
+Pass a Phoenix.HTML.FormField and the component fills in id, name, and the initial
+value. The picker is NOT form-associated (it lives in Shadow DOM), so the wrapper
+renders a hidden <input> named after the field, and the hook mirrors each pick
+into it (dispatching a native `input` event). So phx-change / phx-submit see the
+value just like a native input.
+
+BECAUSE THE HIDDEN INPUT IS SYNCED BY THE HOOK, FORM INTEGRATION NEEDS hook={true}.
+
+    <.simple_form for={@form} phx-change="validate" phx-submit="save">
+      <.web_daterangepicker
+        field={@form[:stay]}
+        hook={true}
+        selection_mode="range"
+      />
+    </.simple_form>
+
+WHAT `field` DOES
+-----------------
+Keenmate.WebDaterangepicker.FormHelpers.assign_from_field/1 derives from the FormField:
+  - id    (from the field id)
+  - name  (the input name, e.g. "booking[stay]")
+  - value (the field's current value -> initial selection)
+
+Explicit assigns WIN over the field-derived ones — pass id=/name=/value= to
+override any single piece.
+
+WHERE THE VALUE SHOWS UP
+------------------------
+The hidden input carries the value under the form name + field, exactly like a
+native input:
+
+    params[form_name]["stay"]   #=> "2026-04-30 - 2026-05-04"
+
+It's a STRING (the formattedValue), not a list — treat the field as a string in
+your changeset. Parse the endpoints yourself if you store them separately:
+
+    def handle_event("save", %{"booking" => %{"stay" => stay}}, socket) do
+      [from, to] = String.split(stay, " - ", parts: 2)
+      # Date.from_iso8601!(from), Date.from_iso8601!(to)
+      ...
+    end
+
+(single mode carries one "YYYY-MM-DD" string; range mode the "from - to" string.)
+
+DO I NEED hook={true} IN A FORM?
+--------------------------------
+YES — unlike a natively form-associated control, this picker only writes into the
+hidden input via the hook. Without hook={true} the hidden input never updates, so
+phx-change/phx-submit would see a stale value. Always set hook={true} on a picker
+inside a form.
+
+SINGLE-DATE FIELD
+-----------------
+    <.web_daterangepicker field={@form[:birthday]} hook={true} rolling_year_range="-120,+0" />
+
+Params then carry a single "YYYY-MM-DD" string.
+
+VALIDATION EXAMPLE
+------------------
+    def handle_event("validate", %{"booking" => params}, socket) do
+      changeset = Booking.changeset(%Booking{}, params) |> Map.put(:action, :validate)
+      {:noreply, assign(socket, form: to_form(changeset))}
+    end
+
+See also: dates-and-special-dates.txt (value shapes), liveview-events.txt (change
+events), cookbook.txt (form recipe).

@@ -1,0 +1,274 @@
+COOKBOOK — copy-paste recipes
+=============================
+
+All recipes assume:  import Keenmate.WebDaterangepicker.Components
+LiveView recipes assume the hook JS is loaded (getting-started.txt / installer.txt).
+Dates are "YYYY-MM-DD" strings — never ISO timestamps.
+
+-------------------------------------------------------------------------------
+1. SINGLE DATE (no JavaScript)
+-------------------------------------------------------------------------------
+    <.web_daterangepicker
+      id="checkin"
+      placeholder="Pick a date"
+      min_date="2026-01-01"
+      max_date="2026-12-31"
+    />
+
+-------------------------------------------------------------------------------
+2. DATE RANGE WITH TWO MONTHS, WEEKENDS DISABLED
+-------------------------------------------------------------------------------
+    <.web_daterangepicker
+      id="stay"
+      selection_mode="range"
+      visible_months_count={2}
+      disabled_weekdays={[0, 6]}
+    />
+
+-------------------------------------------------------------------------------
+3. FORM FIELD with live validation
+-------------------------------------------------------------------------------
+    <.simple_form for={@form} phx-change="validate" phx-submit="save">
+      <.web_daterangepicker field={@form[:stay]} hook={true} selection_mode="range" />
+      <:actions><.button>Save</.button></:actions>
+    </.simple_form>
+
+    def handle_event("validate", %{"booking" => params}, socket) do
+      cs = Booking.changeset(%Booking{}, params) |> Map.put(:action, :validate)
+      {:noreply, assign(socket, form: to_form(cs))}
+    end
+
+    def handle_event("save", %{"booking" => %{"stay" => stay}}, socket) do
+      # stay is a "2026-04-30 - 2026-05-04" string (single mode: one date string)
+      [from, to] = String.split(stay, " - ", parts: 2)
+      ...
+    end
+
+-------------------------------------------------------------------------------
+4. REACT TO A PICK IN LIVEVIEW
+-------------------------------------------------------------------------------
+    <.web_daterangepicker id="stay" hook={true} selection_mode="range" />
+
+    def handle_event("web_daterangepicker:change", %{"id" => "stay", "value" => v}, socket) do
+      {:noreply, assign(socket, :stay, v)}
+    end
+
+-------------------------------------------------------------------------------
+5. CASCADING PICKERS — check-in drives check-out's minimum
+-------------------------------------------------------------------------------
+    <.web_daterangepicker id="checkin"  hook={true} />
+    <.web_daterangepicker id="checkout" hook={true} placeholder="After check-in" />
+
+    def handle_event("web_daterangepicker:change", %{"id" => "checkin", "value" => v}, socket) do
+      {:noreply,
+       socket
+       |> assign(:checkin, v)
+       |> Keenmate.WebDaterangepicker.push_update("checkout", min_date: v)}
+    end
+
+    def handle_event("web_daterangepicker:change", %{"id" => "checkout", "value" => v}, socket) do
+      {:noreply, assign(socket, :checkout, v)}
+    end
+
+-------------------------------------------------------------------------------
+6. SERVER-AUTHORITATIVE AVAILABILITY — push booked nights as disabled
+-------------------------------------------------------------------------------
+    <.web_daterangepicker id="stay" hook={true} selection_mode="range" />
+
+    def mount(_p, _s, socket) do
+      if connected?(socket), do: send(self(), :load_availability)
+      {:ok, assign(socket, stay: nil)}
+    end
+
+    def handle_info(:load_availability, socket) do
+      booked = MyApp.Bookings.booked_dates(socket.assigns.listing)  # ["2026-05-01", ...]
+      {:noreply, Keenmate.WebDaterangepicker.push_update(socket, "stay", disabled_dates: booked)}
+    end
+
+-------------------------------------------------------------------------------
+7. RESET / CLEAR FROM ANOTHER BUTTON
+-------------------------------------------------------------------------------
+    <button phx-click="reset">Clear dates</button>
+
+    def handle_event("reset", _p, socket) do
+      {:noreply,
+       socket
+       |> assign(:stay, nil)
+       |> Keenmate.WebDaterangepicker.push_update("stay", value: "")}
+    end
+
+-------------------------------------------------------------------------------
+8. BIRTHDATE PICKER — past-only, single date
+-------------------------------------------------------------------------------
+    <.web_daterangepicker
+      field={@form[:birthday]}
+      hook={true}
+      rolling_year_range="-120,+0"
+      is_unified_header_interactive={true}
+      placeholder="YYYY-MM-DD"
+    />
+
+-------------------------------------------------------------------------------
+9. SPECIAL DATES — holidays with badges & tooltips (needs hook={true})
+-------------------------------------------------------------------------------
+    <.web_daterangepicker
+      id="calendar"
+      hook={true}
+      special_dates={[
+        %{date: "2026-12-25", badge_text: "🎄", day_tooltip: "Christmas", day_class: "holiday"},
+        %{date: "2026-01-01", badge_text: "🎉", day_tooltip: "New Year",  day_class: "holiday"}
+      ]}
+    />
+
+    # dynamic (per-night prices, availability):
+    def handle_info(:load_prices, socket) do
+      {:noreply, Keenmate.WebDaterangepicker.push_update(socket, "calendar",
+        special_dates: MyApp.price_calendar(socket.assigns.listing))}
+    end
+
+-------------------------------------------------------------------------------
+10. RUNTIME LANGUAGE SWITCH (locale + strings + month names + placeholder)
+-------------------------------------------------------------------------------
+    <.web_daterangepicker id="cal" hook={true} locale="en-US" />
+    <button phx-click="lang" phx-value-code="de">DE</button>
+    <button phx-click="lang" phx-value-code="cs">CS</button>
+
+    @langs %{
+      "de" => {"de-DE", "TT.MM.JJJJ",
+               %{today: "Heute", clear: "Löschen", apply: "Übernehmen"},
+               ~w(Januar Februar März April Mai Juni Juli August September Oktober November Dezember)},
+      "cs" => {"cs-CZ", "DD.MM.RRRR",
+               %{today: "Dnes", clear: "Vymazat", apply: "Použít"},
+               ~w(Leden Únor Březen Duben Květen Červen Červenec Srpen Září Říjen Listopad Prosinec)}
+    }
+
+    def handle_event("lang", %{"code" => code}, socket) do
+      {locale, placeholder, strings, months} = @langs[code]
+      {:noreply,
+       Keenmate.WebDaterangepicker.push_update(socket, "cal",
+         locale: locale, placeholder: placeholder,
+         custom_strings: strings, month_names: months)}
+    end
+
+    # locale + placeholder are attribute-only upstream; the hook applies them via
+    # setAttribute. custom_strings is property-only JSON; month_names (and
+    # weekday_names) are native pipe-delimited attributes since rc03. push_update
+    # sends them all as camelCase properties, which the element accepts at runtime.
+
+-------------------------------------------------------------------------------
+11. TIME / DATETIME PICKER
+-------------------------------------------------------------------------------
+    <.web_daterangepicker id="appt" hook={true}
+      picker_mode="datetime" time_format_mask="HH:mm" time_step={15}
+      placeholder="YYYY-MM-DD HH:mm" />
+
+-------------------------------------------------------------------------------
+12. PER-INSTANCE THEMING / DARK MODE
+-------------------------------------------------------------------------------
+    <.web_daterangepicker id="brand" style="--drp-accent-color:#e11d48;" selection_mode="range" />
+    <.web_daterangepicker id="dark-one" data-theme="dark" selection_mode="range" />
+    # full theming: theming.txt / guides/theming.md
+
+-------------------------------------------------------------------------------
+13. DYNAMIC PER-DAY BADGES / PRICING — getDateMetadataCallback via a client hook
+-------------------------------------------------------------------------------
+When a badge / class / tooltip is COMPUTED per visible day (nightly price, live
+availability), you need upstream's getDateMetadataCallback. The wrapper does NOT
+wrap callbacks — a callback is a JS function, and functions can't cross the
+server<->client boundary (the element is phx-update="ignore"). So attach it in a
+small client-side phx-hook. Pick the right tool:
+
+  known-ahead dates        -> special_dates            (recipe 9)
+  server-computed set       -> push_update(special_dates: ...)
+  a FUNCTION of the date    -> getDateMetadataCallback  (this recipe)
+
+Put the callback hook on a PARENT element and set the callback on the child picker
+by id. That composes with hook={true} on the picker (events/forms keep working) —
+phx-hook is one-per-element, so you don't stack it on the <web-daterangepicker>:
+
+    <%!-- your LiveView render / .heex template --%>
+    <div id="pricing-cb" phx-hook="PriceCalendar">
+      <.web_daterangepicker id="pricing" hook={true} selection_mode="range" visible_months_count={2} />
+    </div>
+
+assets/js/app.js — register PriceCalendar alongside KeenWebDaterangepickerHook:
+
+    const PriceCalendar = {
+      mounted() {
+        const el = this.el.querySelector("web-daterangepicker");
+        customElements.whenDefined("web-daterangepicker").then(() => {
+          // (A) badge CONTENT + CLASS, per day. v2.0.0 signature: ONE context object
+          //     ({ date, dateString, isWeekend, picker, ... }) — NOT the old (date) form.
+          el.getDateMetadataCallback = ({ date }) => {
+            const weekend = date.getDay() === 0 || date.getDay() === 6;
+            const price = weekend ? 220 : 150;
+            const tier = price >= 200 ? "price-high" : "price-low";
+            return {
+              badgeText: `$${price}`,
+              badgeClass: `badge-number ${tier}`,
+              badgeTooltip: `Nightly rate: $${price}`,
+            };
+          };
+          // (B) the picker is a SHADOW-DOM element, so page CSS can't reach its day
+          //     cells — ship the class styles through customStylesCallback:
+          el.customStylesCallback = () => `
+            .drp__badge-cell.price-high { background:#fee2e2; color:#991b1b; }
+            .drp__badge-cell.price-low  { background:#d1fae5; color:#065f46; }
+          `;
+        });
+      },
+    };
+
+    let liveSocket = new LiveSocket("/live", Socket, {
+      hooks: { KeenWebDaterangepickerHook, PriceCalendar },
+    });
+
+COLOCATED VARIANT (Phoenix 1.8+ / LiveView 1.1+) — keep the hook JS IN the .ex, no
+separate file. The <script :type={ColocatedHook}> is extracted at COMPILE time (its
+braces don't collide with HEEx — it's a macro component, not interpolated):
+
+    # in render/1 — the hook lives right under the markup it drives:
+    <div id="pricing-cb" phx-hook=".PriceCalendar">
+      <.web_daterangepicker id="pricing" hook={true} selection_mode="range" visible_months_count={2} />
+    </div>
+
+    # bundler app (esbuild): `export default` the hook; import the generated manifest.
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".PriceCalendar">
+      export default { mounted() { /* same body as the PriceCalendar hook above */ } }
+    </script>
+    # then in app.js:  import { hooks } from "phoenix-colocated/my_app"
+    #                  new LiveSocket(..., { hooks: { KeenWebDaterangepickerHook, ...hooks } })
+
+    # NO bundler (importmap): add `runtime`, and the body must EVALUATE TO the hook
+    # object (no `export default`). It compiles to an inline <script> registering a
+    # window global the LiveView client auto-discovers — no app.js change.
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".PriceCalendar" runtime>
+      {
+        mounted() {
+          const el = this.el.querySelector("web-daterangepicker");
+          customElements.whenDefined("web-daterangepicker").then(() => {
+            el.getDateMetadataCallback = ({ date }) =>
+              ({ badgeText: "$" + (date.getDay() % 6 === 0 ? 220 : 150), badgeClass: "badge-number" });
+          });
+        }
+      }
+    </script>
+
+    Live runtime-variant demo: test_app /examples/colocated-hooks
+    (source: test_app/lib/test_app_web/live/examples/colocated_hooks_live.ex).
+
+Notes:
+  - getDateMetadataCallback runs for EVERY visible day — keep it O(1). Prebuild a
+    lookup (a Map keyed by "YYYY-MM-DD") OUTSIDE the callback; don't fetch per call.
+  - Feeding SERVER data into the callback: push the data down (a data-* JSON blob on
+    the element, or handle_event -> pushEvent), stash it on the hook, and read it
+    inside the callback. The callback stays client-side; the DATA can come from LiveView.
+  - Every upstream callback works the same way (client-hook only) and takes ONE
+    v2.0.0 context object: renderDayCallback / renderDayContentCallback (custom cell
+    HTML), badgeTooltipCallback / dayTooltipCallback (rich HTML tooltips, DayContext),
+    beforeDateSelectCallback (SelectionContext — validate/veto a pick),
+    formatSummaryCallback (SummaryContext), getMonthHeaderCallback /
+    getUnifiedHeaderCallback, and the ActionButton callbacks. See the upstream
+    docs/usage.md for each context type.
+
+See INDEX.txt for topic files behind each recipe.

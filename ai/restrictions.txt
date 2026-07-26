@@ -1,0 +1,75 @@
+RESTRICTIONS — which dates are selectable
+=========================================
+
+Four attributes constrain what a user can pick. All are plain HTML attributes, so
+they work in a dead view with no hook. For large or server-authoritative sets,
+push them at runtime with push_update/3 (server-updates.txt).
+
+MIN / MAX
+---------
+    <.web_daterangepicker id="checkin" min_date="2026-01-01" max_date="2026-12-31" />
+
+Both are "YYYY-MM-DD" strings. Dates outside the window are not selectable and the
+calendar won't navigate past them. Cascading pickers commonly push a new min_date
+onto the second picker when the first changes (cookbook.txt).
+
+DISABLED WEEKDAYS
+-----------------
+Disable recurring days of the week. Accepts a list OR a comma string; 0 = Sunday:
+
+    disabled_weekdays={[0, 6]}     # weekends
+    disabled_weekdays="0,6"        # same, as a string
+
+  0 Sun  1 Mon  2 Tue  3 Wed  4 Thu  5 Fri  6 Sat
+
+DISABLED DATES
+--------------
+Disable specific individual dates. A list or comma string of "YYYY-MM-DD":
+
+    disabled_dates={["2026-12-25", "2026-01-01"]}
+
+For a large or dynamic set (booked nights, blackout dates), DON'T inline hundreds
+of dates — push them from the server instead:
+
+    Keenmate.WebDaterangepicker.push_update(socket, "stay", disabled_dates: booked)
+
+RANGE HANDLING — disabled_dates_handling
+----------------------------------------
+Only relevant in selection_mode="range": what happens when the user drags a range
+across a disabled date.
+
+  allow       (default) - range spans disabled dates; the value reports enabled and
+                          disabled portions separately
+  prevent               - a disabled date can't be an endpoint
+  block                 - a range can't CROSS a disabled date; it snaps short
+  split                 - returns multiple sub-ranges (the enabled segments)
+  individual            - returns a flat list of just the enabled dates
+
+    <.web_daterangepicker
+      id="stay"
+      selection_mode="range"
+      disabled_dates={["2026-03-15"]}
+      disabled_dates_handling="block"
+    />
+
+  should_highlight_disabled_in_range - on by default; set false to render disabled
+                                       days plainly instead of highlighting them
+                                       inside a selected range.
+
+WEEK START DAY
+--------------
+Not a restriction, but related to weekday config. Which day the calendar's week
+begins on:
+
+    week_start_day="1"       # Monday-first
+    week_start_day="auto"    # from the locale (default)
+
+ROLLING WINDOWS
+---------------
+Bound navigation to a window relative to today, instead of hard min/max:
+
+    rolling_year_range="-100,+0"   # year picker: past 100 years only (e.g. birthdate)
+    rolling_month_range="-6,+6"    # month nav limited to ±6 months
+
+See also: component-reference.txt, server-updates.txt, cookbook.txt (cascade,
+booked-dates, birthdate picker).

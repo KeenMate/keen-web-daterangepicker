@@ -1,0 +1,148 @@
+COMPONENT REFERENCE — <.web_daterangepicker>
+============================================
+
+`Keenmate.WebDaterangepicker.Components.web_daterangepicker/1` declares a typed
+`attr/3` for every documented upstream attribute. For the authoritative,
+always-current list with per-attribute docs and defaults, see the generated
+hexdocs for `web_daterangepicker/1`. This file is the orientation map.
+
+HOW ATTRIBUTES MAP
+------------------
+1. snake_case in HEEx -> kebab-case on the element:
+     selection_mode       -> selection-mode
+     visible_months_count -> visible-months-count
+
+2. BOOLEANS render as explicit "true"/"false" strings, NOT HTML presence.
+   Reason: several upstream booleans default to true, so you need a real opt-out.
+     is_summary_shown={false}   -> is-summary-shown="false"
+     is_today_button_shown={true} -> is-today-button-shown="true"
+
+3. nil means OMIT. Any attr left at its nil default is not emitted, so the
+   upstream default applies. Only pass what you want to change.
+
+4. `class`, `style`, and any `data-*` / `phx-*` attribute pass straight through
+   (`style` and `class` land on the <web-daterangepicker> element; use them for
+   per-instance CSS variables and dark-mode, see theming.txt).
+
+IDENTITY / DATA
+---------------
+  id            - element id; also triggers phx-update="ignore" (server-updates.txt)
+  field         - a Phoenix.HTML.FormField; fills id/name/value (see forms.txt)
+  name          - hidden input name (usually from `field`); renders a hidden <input>
+  value         - initial value: a "YYYY-MM-DD" string, or a range string in range mode
+
+WRAPPER / LIVEVIEW (not upstream HTML attrs)
+--------------------------------------------
+  hook          - true | "CustomHook" | false. true => "KeenWebDaterangepickerHook".
+                  Enables select/change/custom_action events + form sync + applies
+                  the property-only JSON inputs. (liveview-events.txt)
+
+CORE BEHAVIOR
+-------------
+  selection_mode        - single | range | multiple            (default single)
+  date_format_mask      - parse/format mask ("YYYY-MM-DD", "DD.MM.YYYY", …)
+  display_format_mask   - localized hint shown to users (also default placeholder)
+  visible_months_count  - months shown (default 1 single, 2 range)
+  calendar_open_trigger - focus | typing | manual              (default focus)
+  positioning_mode      - inline | floating | modal            (default floating)
+  calendar_placement    - Floating-UI placement (e.g. "bottom-start"), floating only
+  placeholder           - input placeholder text
+  disabled              - disable the whole picker (greys the <input>; NOTE: an inline
+                          picker has no input, so `disabled` does nothing to it — use
+                          `readonly` / lock/3 to freeze an inline picker)
+  readonly              - declarative full read-only lock (v2.0.0-rc02). Freezes user
+                          interaction while keeping the value readable. Presence-based
+                          boolean (emitted only when true). Partial/runtime lock: lock/3.
+  locale                - BCP-47 locale for names/formatting   (default "auto")
+  week_start_day        - "auto" | "0".."6"  (0 = Sunday)
+
+MONTH LAYOUT / NAVIGATION
+-------------------------
+  month_layout          - horizontal | grid
+  grid_rows, grid_columns
+  is_unified_navigation_enabled       - one shared prev/next for all months
+  unified_navigation_anchor_index
+  is_unified_header_interactive       - clickable month/year header
+  initial_date          - month to open on when there's no selection ("YYYY-MM-DD")
+  rolling_year_range    - e.g. "-100,+0" for past-only
+  rolling_month_range
+
+RESTRICTIONS  (details: restrictions.txt)
+-----------------------------------------
+  min_date, max_date            - "YYYY-MM-DD"
+  disabled_weekdays             - "0,6" or [0, 6]  (0 = Sunday)
+  disabled_dates                - "YYYY-MM-DD" list or comma string
+  disabled_dates_handling       - allow | prevent | block | split | individual
+  should_highlight_disabled_in_range
+
+BUTTONS / SUMMARY / CLOSING
+---------------------------
+  auto_close            - never | selection | apply           (default selection)
+  should_close_on_scroll
+  is_today_button_shown
+  is_clear_button_shown
+  is_apply_button_shown - commits a pending selection (pairs with auto_close="apply")
+  is_summary_shown      - range-mode days/nights block (default true)
+
+TIME PICKER
+-----------
+  picker_mode           - date | time | datetime              (default date)
+  time_format_mask      - e.g. "HH:mm", "hh:mm a", "HH:mm:ss"
+  display_time_format_mask
+  time_step             - minute increment
+  hour_cycle            - h12 | h24
+  is_seconds_shown
+  is_now_button_shown
+  time_display          - rolls | clock | wheel | compact
+
+SPECIAL-DATE MEMBER KEYS  (details: dates-and-special-dates.txt)
+----------------------------------------------------------------
+  date_member           (upstream default "date")
+  badge_text_member     ("badgeText")
+  badge_class_member    ("badgeClass")
+  day_class_member      ("dayClass")
+  badge_tooltip_member  ("badgeTooltip")
+  day_tooltip_member    ("dayTooltip")
+  is_disabled_member    ("isDisabled")
+  special_dates         - list of decorated-date maps (JSON, needs hook={true})
+
+LOCALIZATION  (details: dates-and-special-dates.txt)
+----------------------------------------------------
+  locale                - BCP-47 string; built-in month/day names
+  custom_strings         - map of UI-label overrides (JSON, needs hook={true})
+  month_names            - 12-element list overriding month names (native month-names
+                          attr since rc03, index 0 = January, NO hook needed)
+  weekday_names          - 7-element list overriding weekday labels (native weekday-names
+                          attr since rc03, INDEX 0 = SUNDAY, NO hook needed)
+
+RESPONSIVE / SIZING
+-------------------
+  input_size            - xs | sm | md | lg | xl              (default md)
+  mobile_modal_breakpoint  - auto-switch floating->modal below this width ("640px")
+  mobile_modal_min_height  - same, for viewport height; ORs with the breakpoint
+  enable_transitions
+For proportional scaling use the CSS var --drp-rem (theming.txt), not an attr.
+
+CALLBACKS (client-hook only — NOT wrapper attrs)
+------------------------------------------------
+Upstream's per-day / per-header JS callbacks are FUNCTIONS — they can't be HEEx
+attrs or pushed from the server, so the wrapper exposes NONE of them:
+  getDateMetadataCallback (per-day badge/class/tooltip), renderDayCallback /
+  renderDayContentCallback (custom cell HTML), badgeTooltipCallback /
+  dayTooltipCallback (rich HTML tooltips), beforeDateSelectCallback (validate/veto),
+  formatSummaryCallback, getMonthHeaderCallback / getUnifiedHeaderCallback,
+  the ActionButton callbacks, customStylesCallback (inject shadow-DOM CSS).
+Set them client-side in your own phx-hook — each takes ONE v2.0.0 context object
+(e.g. ({ date })). On LiveView 1.1+ you can keep that hook JS IN the .ex via a
+colocated hook. Static day decoration uses special_dates instead. Worked example
+(both plain and colocated): cookbook.txt recipe 13.
+
+DEBUG / STYLING PASSTHROUGH
+---------------------------
+  show_debug_info       - upstream's in-calendar debug/stats panel
+  class, style          - applied to the <web-daterangepicker> element
+  rest (:global)        - any extra HTML / phx-* / data-* attribute, verbatim
+
+Full per-attribute descriptions + exact defaults: hexdocs `web_daterangepicker/1`.
+Upstream semantics for what each does:
+https://github.com/keenmate/web-daterangepicker/blob/main/docs/usage.md

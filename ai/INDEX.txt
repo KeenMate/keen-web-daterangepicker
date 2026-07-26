@@ -1,0 +1,229 @@
+DOCUMENTATION INDEX — keen_web_daterangepicker (Phoenix LiveView wrapper)
+=========================================================================
+
+LLM-oriented reference for `keen_web_daterangepicker`, the Elixir/Phoenix wrapper
+around the `@keenmate/web-daterangepicker` custom element. This folder documents
+the WRAPPER surface (HEEx component, LiveView hook, helpers). For the underlying
+web component's own API, see the upstream package's docs and
+https://github.com/keenmate/web-daterangepicker.
+
+CRITICAL FACTS
+--------------
+- The component is `<.web_daterangepicker>`, a Phoenix function component. It
+  renders the `<web-daterangepicker>` custom element. No GenServer, no state.
+- The SAME call works in a dead view (plain HEEx) and a LiveView. LiveView event
+  wiring is OPT-IN via `hook={true}`.
+- It is a CALENDAR-DATE picker. Values are "YYYY-MM-DD" strings (or a range
+  string), NEVER ISO timestamps. Do not call toISOString() — it shifts a day.
+- snake_case HEEx attrs map to kebab-case element attributes
+  (`selection_mode` -> `selection-mode`, `visible_months_count` ->
+  `visible-months-count`).
+- CALLBACKS are NOT wrapped. Upstream's per-day/per-header JS callbacks
+  (getDateMetadataCallback, renderDayCallback, badgeTooltipCallback,
+  beforeDateSelectCallback, customStylesCallback, …) are functions — set them in
+  your OWN client-side phx-hook (cookbook.txt recipe 13). Static day decoration
+  uses special_dates.
+- Bundled assets: no `npm install`. The upstream JS+CSS ship in the Hex package's
+  `priv/static/`. Wire them with the installer, an esbuild import, or Plug.Static.
+- Import the component with: `import Keenmate.WebDaterangepicker.Components`
+
+FILE OVERVIEW
+-------------
+getting-started.txt        - Install (Hex), wire assets, import, first render
+component-reference.txt    - The <.web_daterangepicker> attribute surface
+liveview-events.txt        - hook={true}; select/change/custom_action -> handle_event/3
+server-updates.txt         - push_update/3: change value/restrictions from the server
+restrictions.txt           - min/max, disabled dates & weekdays, disabled-dates-handling
+dates-and-special-dates.txt- value formats, special_dates (holidays/events/prices), members
+forms.txt                  - field={@form[:stay]}, FormField, hidden input, params
+theming.txt                - CSS variables (--drp-* / --base-*), 3 integration paths
+dead-views-and-ssr.txt     - Plain HEEx / dead views; the LiveView morph quirks handled
+installer.txt              - mix keen_web_daterangepicker.install (assets wiring)
+cookbook.txt               - Copy-paste recipes for common tasks
+theming (full)             - see guides/theming.md in the repo / on hexdocs
+
+PUBLIC API SURFACE (Elixir)
+---------------------------
+Keenmate.WebDaterangepicker.Components.web_daterangepicker/1 - the HEEx component
+Keenmate.WebDaterangepicker.push_update/3                    - server -> client mutation (value/restrictions)
+Keenmate.WebDaterangepicker.push_call/4                      - server -> client method call
+Keenmate.WebDaterangepicker.show_message/4 hide_message/2 toggle_message/4   - message block
+Keenmate.WebDaterangepicker.show_summary/3 hide_summary/2 refresh_summary/2  - summary block
+Keenmate.WebDaterangepicker.show_loader/3 hide_loader/3 toggle_loader/3      - loader (v2.0.0)
+Keenmate.WebDaterangepicker.upstream_version/0              - bundled upstream version
+Keenmate.WebDaterangepicker.asset_path/1                    - on-disk path to a priv asset
+Keenmate.WebDaterangepicker.AttributeHelpers               - attr encoding (internal-ish)
+Keenmate.WebDaterangepicker.FormHelpers.assign_from_field/1 - FormField -> assigns
+mix keen_web_daterangepicker.install                        - one-command asset installer
+
+JS hook: KeenWebDaterangepickerHook (in priv/static/keen_web_daterangepicker_hook.js)
+Server->client events listened for: "web_daterangepicker:update" | ":call"
+Client->server events emitted:      "web_daterangepicker:select" | ":change" (payload {id, value})
+                                    | ":custom_action" (payload {id, data})
+
+KEYWORD INDEX
+=============
+
+A
+-
+auto_close -> component-reference.txt
+asset_path/1 -> getting-started.txt
+
+C
+-
+cascade (dependent pickers) -> server-updates.txt, cookbook.txt
+calendar-date (strings not timestamps) -> dates-and-special-dates.txt
+callbacks (getDateMetadataCallback, renderDay, badgeTooltip, beforeDateSelect, …) -> cookbook.txt (recipe 13, client hook)
+class / style -> component-reference.txt, theming.txt
+change event -> liveview-events.txt
+colocated hooks (callback JS in the .ex, LiveView 1.1+) -> cookbook.txt (recipe 13)
+custom_action event -> liveview-events.txt
+customStylesCallback (shadow-DOM CSS) -> cookbook.txt (recipe 13)
+custom_strings (i18n) -> dates-and-special-dates.txt, cookbook.txt
+
+D
+-
+dead view / SSR -> dead-views-and-ssr.txt
+data-theme (dark mode) -> theming.txt
+disabled_dates -> restrictions.txt
+disabled_weekdays -> restrictions.txt
+disabled_dates_handling -> restrictions.txt
+
+E
+-
+events (select/change/custom_action) -> liveview-events.txt
+
+F
+-
+field={@form[:stay]} -> forms.txt
+FormField -> forms.txt
+FormHelpers.assign_from_field/1 -> forms.txt
+
+G
+-
+getting started -> getting-started.txt
+getDateMetadataCallback (dynamic per-day badges) -> cookbook.txt (recipe 13)
+grid layout (month_layout) -> component-reference.txt
+
+H
+-
+handle_event/3 -> liveview-events.txt
+hook={true} -> liveview-events.txt
+
+I
+-
+install (Hex) -> getting-started.txt
+installer (mix task) -> installer.txt
+import Keenmate.WebDaterangepicker.Components -> getting-started.txt
+i18n (locale / custom_strings / month_names) -> dates-and-special-dates.txt
+
+L
+-
+locale -> dates-and-special-dates.txt, component-reference.txt
+
+M
+-
+min_date / max_date -> restrictions.txt
+month_names (i18n) -> dates-and-special-dates.txt
+month_layout / visible_months_count -> component-reference.txt
+
+P
+-
+phx-update="ignore" -> dead-views-and-ssr.txt, server-updates.txt
+picker_mode (date/time/datetime) -> component-reference.txt
+placeholder -> component-reference.txt, dates-and-special-dates.txt
+positioning_mode (inline/floating/modal) -> component-reference.txt
+Plug.Static (serve assets) -> getting-started.txt
+push_update/3 -> server-updates.txt, cookbook.txt
+
+S
+-
+selection_mode (single/range/multiple) -> component-reference.txt
+special_dates (holidays/events) -> dates-and-special-dates.txt
+SSR / dead view -> dead-views-and-ssr.txt
+
+T
+-
+theming -> theming.txt, guides/theming.md
+time picker (picker_mode="time"/"datetime") -> component-reference.txt
+
+U
+-
+upstream_version/0 -> getting-started.txt
+
+V
+-
+value (a date/range string) -> dates-and-special-dates.txt, forms.txt
+visible_months_count -> component-reference.txt
+
+W
+-
+week_start_day -> component-reference.txt, restrictions.txt
+
+COMMON QUESTIONS
+================
+
+Q: How do I install and render one?
+A: -> getting-started.txt
+
+Q: Which attributes exist and how do I pass them from HEEx?
+A: -> component-reference.txt
+
+Q: How do I react to a date pick in LiveView?
+A: -> liveview-events.txt  (set hook={true}, match "web_daterangepicker:change")
+
+Q: How do I change the value or restrictions from the server (cascades, resets)?
+A: -> server-updates.txt  (push_update/3)
+
+Q: How do I restrict which dates are selectable?
+A: -> restrictions.txt  (min_date/max_date, disabled_dates, disabled_weekdays)
+
+Q: How do I mark holidays / events / prices with badges?
+A: -> dates-and-special-dates.txt  (special_dates, for static / server-pushed sets)
+
+Q: How do I compute a badge/price/availability per day (a function of the date)?
+A: -> cookbook.txt recipe 13. The wrapper doesn't wrap callbacks; set
+      getDateMetadataCallback in your own client-side phx-hook.
+
+Q: How do I translate the picker or switch language at runtime?
+A: -> dates-and-special-dates.txt  (locale, custom_strings, month_names)
+
+Q: How do I use it inside a Phoenix form?
+A: -> forms.txt  (field={@form[:stay]})
+
+Q: How do I change colors / dark mode / sizing?
+A: -> theming.txt  (and guides/theming.md)
+
+Q: Can I use it without LiveView (dead view / SSR)?
+A: -> dead-views-and-ssr.txt  (yes; hook is optional)
+
+Q: Is there a one-command asset setup?
+A: -> installer.txt  (mix keen_web_daterangepicker.install)
+
+Q: I need a worked example for X (cascade, disabled dates, form, i18n, reset).
+A: -> cookbook.txt
+
+FEATURES BY CATEGORY
+====================
+
+GETTING STARTED
+- Hex dependency + asset wiring -> getting-started.txt
+- One-command installer -> installer.txt
+
+RENDERING
+- Component attributes -> component-reference.txt
+- Value / special-date shapes -> dates-and-special-dates.txt
+- Dead view / SSR -> dead-views-and-ssr.txt
+
+LIVEVIEW INTEGRATION
+- Events -> liveview-events.txt
+- Server-driven updates -> server-updates.txt
+- Forms -> forms.txt
+
+CONFIGURATION
+- Restrictions -> restrictions.txt
+- Localization -> dates-and-special-dates.txt
+- Theming / CSS variables -> theming.txt, guides/theming.md
+
+RECIPES
+- cookbook.txt
