@@ -14,7 +14,14 @@
 //
 //   <.web_daterangepicker id="stay" hook="KeenWebDaterangepickerHook" selection_mode="range" />
 //
-// The hook forwards three events to the server:
+// FORMS DON'T NEED THIS HOOK. Since upstream v2.0.0-rc06 <web-daterangepicker> is a
+// form-associated custom element: when it has a `name` it renders its own light-DOM hidden
+// <input> inside the enclosing <form> and keeps it in sync with every selection (uniformly
+// across inline/floating/modal), so `phx-change` / `phx-submit` see the value and it clears
+// on `form.reset()` — all without a hook. The submitted value is a stable ISO string
+// (`value-format` chooses iso/json/array). This hook is only for the extras below.
+//
+// The hook forwards three events to the server (for `handle_event/3`):
 //   - "web_daterangepicker:select"        payload: { id, value }
 //   - "web_daterangepicker:change"        payload: { id, value }
 //   - "web_daterangepicker:custom_action" payload: { id, data }
@@ -23,14 +30,11 @@
 // object upstream puts on the `custom-action` event's `detail.data` since v2.0.0).
 //
 // where `value` is the upstream `detail.formattedValue` — a "YYYY-MM-DD" calendar-date
-// string (a range string in range mode). INLINE pickers have no input element, so upstream
-// leaves `formattedValue` empty; the hook then derives the value from the event's typed date
-// fields (see valueFromDetail). Calendar dates are transmitted as strings, never ISO
-// timestamps, so they don't shift a day across timezones.
-//
-// FORM INTEGRATION. When the wrapper renders a hidden <input> (whenever :name/:field is
-// set), the hook mirrors the picked value into it and dispatches a native "input" event so
-// the parent form's phx-change / phx-submit see the selection like any other input.
+// string (a range string in range mode). INLINE pickers leave `formattedValue` empty on the
+// event, so the hook derives the value from the event's typed date fields (see
+// valueFromDetail). This is the DISPLAY-formatted value for your handler; the value the form
+// submits is the element's own stable ISO string, which can differ (see value-format).
+// Calendar dates are transmitted as strings, never ISO timestamps, so they don't shift a day.
 //
 // The hook also LISTENS for one server→client event so consumers can mutate element state
 // from the LV process. This is necessary because the wrapper renders phx-update="ignore" on
@@ -43,7 +47,9 @@
 // Payload shape:  { id, patch }
 //   - id    DOM id of the target element; events with a non-matching id are ignored
 //   - patch object of camelCase property names → values, assigned onto the element
-//            (e.g. { value, minDate, maxDate, disabledDates, specialDates, disabled })
+//            (e.g. { value, minDate, maxDate, disabledDates, specialDates, disabled }).
+//            Setting `value` re-renders the element's own form input, so form submission
+//            stays in sync with a server-pushed value.
 //
 // It also LISTENS for "web_daterangepicker:call" to invoke an imperative element method
 // (the v2.0.0 feedback API — showMessage / showSummary / showLoader, …):
@@ -54,10 +60,6 @@
 
 const KeenWebDaterangepickerHook = {
   mounted() {
-    this._hidden = document.querySelector(
-      `input[data-drp-hidden-for="${cssEscape(this.el.id)}"]`
-    );
-
     // Property-only inputs upstream (specialDates, customStrings) are shipped by the wrapper
     // as JSON data attributes. Apply each once the element is upgraded. (monthNames /
     // weekdayNames are NOT here — since upstream rc03 they're native pipe-delimited
@@ -81,7 +83,7 @@ const KeenWebDaterangepickerHook = {
 
     this._handlers = {
       select: (event) => this._forwardValue("web_daterangepicker:select", event),
-      change: (event) => this._onChange(event),
+      change: (event) => this._forwardValue("web_daterangepicker:change", event),
       customAction: (event) => this._onCustomAction(event)
     };
 
@@ -110,7 +112,6 @@ const KeenWebDaterangepickerHook = {
             /* unknown/unsettable key — skip it */
           }
         }
-        if ("value" in patch) this._syncHidden(patch.value);
       });
     });
 
@@ -140,12 +141,6 @@ const KeenWebDaterangepickerHook = {
     this.el.removeEventListener("custom-action", this._handlers.customAction);
   },
 
-  _onChange(event) {
-    const value = valueFromDetail(event.detail);
-    this._syncHidden(value);
-    this.pushEventTo(this.el, "web_daterangepicker:change", { id: this.el.id, value });
-  },
-
   _forwardValue(name, event) {
     const value = valueFromDetail(event.detail);
     this.pushEventTo(this.el, name, { id: this.el.id, value });
@@ -156,24 +151,17 @@ const KeenWebDaterangepickerHook = {
     // only `data` — `picker` is a live DOM element and can't be serialized over the wire.
     const data = (event.detail && event.detail.data) || {};
     this.pushEventTo(this.el, "web_daterangepicker:custom_action", { id: this.el.id, data });
-  },
-
-  // Mirror the value into the form hidden input and let phx-change/phx-submit see it.
-  _syncHidden(value) {
-    if (!this._hidden) return;
-    this._hidden.value = value == null ? "" : value;
-    this._hidden.dispatchEvent(new Event("input", { bubbles: true }));
   }
 };
 
 // Resolve the value to forward from a date-select / change event detail.
 //
 // Popup pickers mirror their input into `detail.formattedValue` (in the picker's display
-// mask). INLINE pickers have no input element, so upstream leaves `formattedValue` empty
-// (see web-component.ts handleDateSelect) — the selection lives only in the typed
-// `detail.date` / `dateRange` / `dateRanges` / `dates` fields. Fall back to those so a
-// hooked inline picker still forwards a meaningful "YYYY-MM-DD" (or range) string instead
-// of "". Local date parts only — never toISOString(), which shifts a day across timezones.
+// mask). INLINE pickers had no text input historically, so upstream left `formattedValue`
+// empty — the selection lived only in the typed `detail.date` / `dateRange` / `dateRanges` /
+// `dates` fields. Fall back to those so a hooked inline picker still forwards a meaningful
+// "YYYY-MM-DD" (or range) string instead of "". Local date parts only — never
+// toISOString(), which shifts a day across timezones.
 function valueFromDetail(detail) {
   if (!detail) return "";
   if (detail.formattedValue) return detail.formattedValue;
@@ -198,13 +186,6 @@ function isoDate(d) {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
-}
-
-// Minimal CSS.escape fallback for older runtimes — ids in this project are simple, but a
-// bad character in a query selector throws, so guard the small set that matters.
-function cssEscape(value) {
-  if (window.CSS && typeof window.CSS.escape === "function") return window.CSS.escape(value);
-  return String(value).replace(/["\\\]]/g, "\\$&");
 }
 
 function camelToKebab(key) {

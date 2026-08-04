@@ -35,7 +35,7 @@ liveview-events.txt        - hook={true}; select/change/custom_action -> handle_
 server-updates.txt         - push_update/3: change value/restrictions from the server
 restrictions.txt           - min/max, disabled dates & weekdays, disabled-dates-handling
 dates-and-special-dates.txt- value formats, special_dates (holidays/events/prices), members
-forms.txt                  - field={@form[:stay]}, FormField, hidden input, params
+forms.txt                  - field={@form[:stay]}, no-hook native forms, value_format, ISO params
 theming.txt                - CSS variables (--drp-* / --base-*), 3 integration paths
 dead-views-and-ssr.txt     - Plain HEEx / dead views; the LiveView morph quirks handled
 installer.txt              - mix keen_web_daterangepicker.install (assets wiring)

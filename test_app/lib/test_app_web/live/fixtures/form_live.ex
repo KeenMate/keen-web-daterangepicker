@@ -18,18 +18,18 @@ defmodule TestAppWeb.Fixtures.FormLive do
 
     <div class="fixture">
       <div class="fixture-label">
-        field=@form[:stay] — id, name, value come from the FormField; the hook syncs the hidden input
+        field=@form[:stay] — id, name, value from the FormField; the element is form-associated and submits its own value (no hook)
       </div>
       <form id="booking-form" phx-change="validate" phx-submit="save">
-        <.web_daterangepicker field={@form[:stay]} hook={true} selection_mode="range" />
+        <.web_daterangepicker field={@form[:stay]} selection_mode="range" />
         <button type="submit" id="submit-btn">Submit</button>
       </form>
     </div>
 
     <div class="fixture">
-      <div class="fixture-label">field with a pre-set value — the hidden input carries it into the params</div>
+      <div class="fixture-label">field with a pre-set value — the element carries it into the params</div>
       <form id="prefilled-form" phx-change="ignore">
-        <.web_daterangepicker id="prefilled" field={@prefilled[:stay]} hook={true} />
+        <.web_daterangepicker id="prefilled" field={@prefilled[:stay]} />
       </form>
     </div>
 
@@ -50,8 +50,4 @@ defmodule TestAppWeb.Fixtures.FormLive do
   end
 
   def handle_event("ignore", _params, socket), do: {:noreply, socket}
-
-  # Ignore hook-forwarded events on this fixture — the hidden input is what e2e
-  # asserts against, not the JS events.
-  def handle_event("web_daterangepicker:" <> _, _payload, socket), do: {:noreply, socket}
 end

@@ -26,8 +26,20 @@ defmodule Keenmate.WebDaterangepicker.Components do
         ...
       end
 
-  The hook also keeps the form-integration hidden input (rendered whenever `:name`/`:field`
-  is set) in sync with what the user picks, so `phx-change` / `phx-submit` see the value.
+  ## Forms — no hook required
+
+  Pass `field={@form[:stay]}` (or `name={...}`) and the picker participates in the form
+  **natively — `hook={true}` is not needed for form integration**. Since upstream
+  v2.0.0-rc06 `<web-daterangepicker>` is a form-associated custom element: when `:name` is
+  set it renders its own hidden `<input>` inside the enclosing `<form>` and keeps it in sync
+  with every pick — uniformly across `inline` / `floating` / `modal` modes — so `phx-change`
+  and `phx-submit` see the value like any native input, and it clears on `form.reset()`.
+
+  The submitted value is a **stable ISO-8601 string, independent of the display masks**: a
+  single date submits as `"2026-06-15"`, a range as `"2026-06-15/2026-06-20"`, multiple dates
+  joined by `,`. Use `value_format` to switch to `"json"` (a `JSON.stringify`d selection) or
+  `"array"` (multiple `name[]` inputs; a range flattens to `start`, `end`) instead of the
+  default `"iso"`.
 
   To push value, restriction, or metadata changes back from the server, use
   `Keenmate.WebDaterangepicker.push_update/3`.
@@ -58,13 +70,27 @@ defmodule Keenmate.WebDaterangepicker.Components do
     default: nil,
     doc: "Initial value. A `\"YYYY-MM-DD\"` string, or a range string in range mode."
 
+  attr :value_format, :string,
+    default: nil,
+    values: [nil, "iso", "json", "array"],
+    doc: """
+    How the selection is serialized into the form submission value (upstream `value-format`,
+    new in v2.0.0-rc06). All formats emit stable ISO-8601 (never the display-masked string):
+    `iso` (default) — one field; single date as-is, range as `start/end`, multiple joined by
+    `,`. `json` — one field, a `JSON.stringify`d selection. `array` — multiple `name[]`
+    fields, one per date (a range flattens to `start`, `end`). Rendered as the native
+    `value-format` attribute, so **no `hook` is required**.
+    """
+
   attr :hook, :any,
     default: nil,
     doc: """
-    Forwards `date-select`/`change`/`custom-action` events to LiveView and keeps the
-    form hidden input in sync. Pass `hook={true}` for the bundled
-    `"KeenWebDaterangepickerHook"`, or a string to name a custom hook. `false` or `nil`
-    renders no hook. Requires `:id`.
+    Forwards `date-select`/`change`/`custom-action` events to LiveView (for `handle_event/3`)
+    and enables `push_update/3` / `push_call/3` and the property-only `custom_strings` /
+    `special_dates` inputs. **Not needed for plain form integration** — since upstream
+    v2.0.0-rc06 the element submits its own value natively (see the "Forms" section above).
+    Pass `hook={true}` for the bundled `"KeenWebDaterangepickerHook"`, or a string to name a
+    custom hook. `false` or `nil` renders no hook. Requires `:id`.
     """
 
   # -- Core behaviour --------------------------------------------------------
@@ -388,6 +414,7 @@ defmodule Keenmate.WebDaterangepicker.Components do
     ~H"""
     <web-daterangepicker
       id={@id}
+      name={@name}
       value={@value}
       readonly={@readonly}
       phx-hook={@hook}
@@ -400,13 +427,6 @@ defmodule Keenmate.WebDaterangepicker.Components do
     >
       {render_slot(@inner_block)}
     </web-daterangepicker>
-    <input
-      :if={@name}
-      type="hidden"
-      name={@name}
-      value={@value}
-      data-drp-hidden-for={@id}
-    />
     """
   end
 

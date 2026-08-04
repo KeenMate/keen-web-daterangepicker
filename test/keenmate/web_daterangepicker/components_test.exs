@@ -44,16 +44,23 @@ defmodule Keenmate.WebDaterangepicker.ComponentsTest do
     refute markup(id: "d") =~ "value="
   end
 
-  test "renders a synced hidden input when :name is set" do
-    html = markup(id: "stay", name: "booking[stay]", value: "2026-04-30", hook: true)
-    assert html =~ ~s(type="hidden")
-    assert html =~ ~s(name="booking[stay]")
+  test "renders :name on the element (form-associated; no wrapper hidden input)" do
+    html = markup(id: "stay", name: "booking[stay]", value: "2026-04-30")
+    # name goes on the custom element itself — it's form-associated and submits its
+    # own value; the wrapper no longer renders a separate hidden <input>.
+    assert html =~ ~r/<web-daterangepicker[^>]*\bname="booking\[stay\]"/
     assert html =~ ~s(value="2026-04-30")
-    assert html =~ ~s(data-drp-hidden-for="stay")
+    refute html =~ ~s(type="hidden")
+    refute html =~ ~s(data-drp-hidden-for)
   end
 
-  test "renders no hidden input without a name" do
-    refute markup(id: "stay") =~ ~s(type="hidden")
+  test "omits name when not set" do
+    refute markup(id: "stay") =~ "name="
+  end
+
+  test "value_format renders as the native value-format attribute" do
+    assert markup(id: "d", value_format: "array") =~ ~s(value-format="array")
+    refute markup(id: "d") =~ "value-format="
   end
 
   test "readonly is a presence-based boolean attribute" do

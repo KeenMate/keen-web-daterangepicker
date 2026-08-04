@@ -1,116 +1,91 @@
-import type { DateRange, DecoratedDate, DayMetadata, DayContext, BeforeSelectResult, ActionButton, LocaleStrings, SelectionContext, MonthChangeContext, BeforeMonthChangeResult, SummaryContext, UnifiedHeaderContext, MonthHeaderContext, LoaderTarget, LockAspect, SelectedTime, MonthDisplay } from './types';
-export declare class WebDaterangepickerElement extends HTMLElement {
-    private picker?;
-    private inputElement?;
-    private shadow;
-    private _specialDates?;
-    private _disabledDates?;
-    private _getDateMetadataCallback?;
-    private _badgeTooltipCallback?;
-    private _dayTooltipCallback?;
-    private _customStylesCallback?;
-    private _renderDayCallback?;
-    private _renderDayContentCallback?;
-    private _beforeDateSelectCallback?;
-    private _beforeMonthChangedCallback?;
-    private _formatSummaryCallback?;
-    private _getUnifiedHeaderCallback?;
-    private _getMonthHeaderCallback?;
-    private _dateMember?;
-    private _badgeTextMember?;
-    private _badgeClassMember?;
-    private _dayClassMember?;
-    private _badgeTooltipMember?;
-    private _dayTooltipMember?;
-    private _isDisabledMember?;
-    private _actionButtons?;
-    private _customStrings?;
-    private _monthNames?;
-    private _weekdayNames?;
-    private _pendingReinit;
-    private _mobileModalMqls;
-    private _mobileModalListener;
-    private _configuredPositioningMode;
-    static get observedAttributes(): string[];
+/**
+ * `<web-daterangepicker>` — the custom element, now built on
+ * `@keenmate/web-components-core` (`BlissElement`).
+ *
+ * All the custom-element plumbing that used to live here by hand — the
+ * `ATTRIBUTE_TABLE`, `observedAttributes`, `attributeChangedCallback`, the
+ * `AttrParser` helpers, `DUAL_PATH_KEYS`, the microtask reinit batcher, and the
+ * ~35 property/callback getters/setters — is now declared ONCE as a core input
+ * table (`static inputs`) plus an event table (`static events`). Core owns
+ * parsing, validation, reactivity coalescing, reflection, pre-upgrade lifting,
+ * and the managed `on<Name>` handler properties. This file keeps only what is
+ * genuinely daterangepicker-specific: the bridge from the merged `config` to the
+ * real calendar engine (`DateRangePicker` in `date-picker.ts`), the input-element
+ * shell, the mobile-modal matchMedia auto-engage, and the imperative API.
+ *
+ * Reactivity is declared per input via `on:`, derived from the engine's own
+ * `updateOptions()` STRUCTURAL_KEYS:
+ *   - `reinit`  — structural (selectionMode, positioningMode, layout, pickerMode…)
+ *                 → rebuild the picker.
+ *   - `update`  — everything the engine can patch in place → `updateOptions()`.
+ * A mixed batch runs `reinit()` only (the rebuild absorbs the update keys).
+ */
+import { BlissElement, type InputDef } from '@keenmate/web-components-core';
+import { DateRangePicker } from './date-picker';
+import type { DateRange, LoaderTarget, LockAspect, SelectEventDetail, CustomActionEventDetail, SelectedTime, MonthDisplay } from './types';
+type DrpEvents = {
+    'date-select': SelectEventDetail;
+    change: SelectEventDetail;
+    'custom-action': CustomActionEventDetail;
+};
+export declare class WebDaterangepickerElement extends BlissElement<DrpEvents> {
+    #private;
+    static formAssociated: boolean;
+    protected static inputs: readonly InputDef<unknown>[];
+    protected static events: readonly [{
+        readonly name: "date-select";
+        readonly description: "A date/range/time was selected (or applied). `detail` carries the date(s)/range(s), the formatted value, and — depending on disabled-dates-handling — enabled/disabled/split breakdowns.";
+    }, {
+        readonly name: "change";
+        readonly description: "Fires alongside `date-select` for form-style change wiring; same detail.";
+    }, {
+        readonly name: "custom-action";
+        readonly description: "A custom action button was clicked. `detail.data` is the button’s data-* map; `detail.picker` is the picker instance.";
+    }];
+    onDateSelect: ((e: CustomEvent<SelectEventDetail>) => void) | null;
+    onChange: ((e: CustomEvent<SelectEventDetail>) => void) | null;
+    onCustomAction: ((e: CustomEvent<CustomActionEventDetail>) => void) | null;
     constructor();
-    private applyTransitionStyles;
-    private applyInputSizeStyles;
-    connectedCallback(): void;
-    /**
-     * Standard Custom Elements upgrade fix: if a consumer assigned to a
-     * property setter (e.g. `el.actionButtons = [...]`) before the element
-     * class was registered, that assignment created an own-property that now
-     * shadows the class accessor. Re-running the assignment through the
-     * accessor — after deleting the own-property — routes it through the
-     * setter, populating the private backing field that `initializePicker`
-     * is about to read.
-     */
-    private _liftPreUpgradeProperties;
-    disconnectedCallback(): void;
-    /**
-     * Set up matchMedia listeners that auto-switch positioning-mode to 'modal'
-     * when ANY configured viewport threshold matches, and back to the configured
-     * mode when none do.
-     *
-     * Activated by:
-     *   `mobile-modal-breakpoint`  — viewport width below this engages modal
-     *                                (e.g., "640px" → `(max-width: 640px)`).
-     *   `mobile-modal-min-height`  — viewport height below this engages modal
-     *                                (e.g., "500px" → `(max-height: 500px)`).
-     *
-     * Either attribute alone works; both together OR their results.
-     * Only auto-switches when the configured mode is 'floating' — pickers with
-     * `inline` or already-`modal` configurations are left alone.
-     */
-    private setupMobileModalListener;
-    private teardownMobileModalListener;
-    attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void;
-    private render;
-    private initializePicker;
-    /**
-     * Apply a single-key option change in place. Falls back to a deferred full
-     * reinit only for genuinely structural changes (visibleMonthsCount,
-     * positioningMode, etc. — caught by `updateOptions` returning false).
-     *
-     * The microtask defer batches consecutive sets of multiple unrelated keys
-     * into one rebuild when a structural change does occur.
-     */
-    private applyOptionUpdate;
-    /**
-     * Schedule a deferred re-initialization of the picker.
-     * Used as the fallback when a structural change makes a surgical update
-     * impossible. Microtask-batched so back-to-back assignments rebuild once.
-     */
-    private scheduleReinit;
-    private handleDateSelect;
+    /** Structural change (or first connect): rebuild the picker. */
+    protected reinit(): void;
+    /** Cosmetic change: element-level side effects, then patch the picker in place. */
+    protected update(partial: Record<string, unknown>): void;
+    /** Activate: ensure the picker exists (a DOM move destroyed it in disconnect()). */
+    protected connect(): void;
+    /** Deactivate: tear the picker down (rebuilt on the next connect). */
+    protected disconnect(): void;
+    /** Form reset: clear the selection and the submitted value with the form. */
+    formResetCallback(): void;
+    /** Open the calendar (floating/modal modes). */
     show(): void;
+    /** Close the calendar (floating/modal modes). */
     hide(): void;
+    /** Toggle the calendar open/closed. */
     toggle(): void;
+    /** Clear the current selection and reset the input. */
     clearSelection(): void;
+    /** Show an inline message; `autoHide` (ms) dismisses it automatically. */
     showMessage(content: string, type?: 'error' | 'warning' | 'info' | 'success', autoHide?: number): void;
+    /** Hide the current inline message. */
     hideMessage(): void;
+    /** Toggle the inline message on/off. */
     toggleMessage(content?: string, type?: 'error' | 'warning' | 'info' | 'success', autoHide?: number): void;
-    /**
-     * Write custom HTML into the summary block. Pins the content until the next selection
-     * change (survives hover preview), mirroring showMessage(). Use for async-derived summaries.
-     */
+    /** Write custom HTML into the summary block (pins until the next selection change). */
     showSummary(content: string): void;
-    /** Drop any summary override and re-derive the summary from current selection state. */
+    /** Drop any summary override and re-derive from selection state. */
     hideSummary(): void;
-    /** Re-run summary derivation now (e.g. after async data arrived). Respects an active override. */
+    /** Re-run summary derivation now (respects an active override). */
     refreshSummary(): void;
-    /** Show a loader spinner. target: 'calendar' (default, full overlay) | 'message' | 'summary' (in-block). */
+    /** Show a loader overlay. `target`: `calendar` (default) | `message` | `summary`. */
     showLoader(target?: LoaderTarget): void;
-    /** Hide the loader for the given target (default 'calendar'). */
+    /** Hide the loader for the given target (default `calendar`). */
     hideLoader(target?: LoaderTarget): void;
-    /** Toggle the loader for the given target (default 'calendar'). */
+    /** Toggle the loader for the given target (default `calendar`). */
     toggleLoader(target?: LoaderTarget): void;
     /**
-     * Freeze user interaction. With no argument, locks every aspect (a full read-only
-     * lock — e.g. after a server confirmation). Pass an aspect or aspect array to freeze
-     * only part of it, e.g. `lock(['selection', 'actions'])` to lock the range and buttons
-     * while leaving month navigation (`<` / `>`) live. Aspects: 'selection' | 'navigation'
-     * | 'actions' | 'open'. The programmatic API is not affected — only the end user is.
+     * Freeze user interaction. No argument locks every aspect (full read-only lock);
+     * pass an aspect or array to freeze only part (`'selection' | 'navigation' |
+     * 'actions' | 'open'`). The programmatic API is unaffected.
      */
     lock(aspects?: LockAspect | LockAspect[]): void;
     /** Release the given aspect(s), or the whole lock when called with no argument. */
@@ -121,126 +96,66 @@ export declare class WebDaterangepickerElement extends HTMLElement {
     isAspectLocked(aspect: LockAspect): boolean;
     /** The currently locked aspects (read-only snapshot). */
     get lockedAspects(): LockAspect[];
+    /** The current text in the input (floating/modal modes); `''` when there is no input. */
     getInputValue(): string;
+    /** Set the input text and reflect it to the `value` attribute. */
     setInputValue(value: string): void;
-    /** @deprecated Use the `monthNames` property setter instead. */
+    /**
+     * Set custom month names.
+     * @deprecated Assign the `monthNames` property instead.
+     */
     setMonthNames(monthNames: string[]): void;
+    /** Align items within the rolling year/month selector (`flex-start` | `center` | `flex-end`). */
     setRollingItemAlignment(alignment: 'flex-start' | 'center' | 'flex-end'): void;
-    get selectionMode(): 'single' | 'range';
-    set selectionMode(value: 'single' | 'range');
-    get dateFormatMask(): string;
-    set dateFormatMask(value: string);
+    /** Text value of the input. */
     get value(): string;
     set value(val: string);
-    get disabled(): boolean;
-    set disabled(value: boolean);
     /**
-     * Full read-only lock, reflected to the `readonly` attribute. `true` locks every
-     * aspect; `false` releases the whole lock. For partial locks (e.g. keep `<` / `>`
-     * live) use `lock(['selection', 'actions'])` instead. Reads back `true` only when
-     * every aspect is locked.
+     * Full read-only lock, reflected to the `readonly` attribute. Reads back `true`
+     * only when every aspect is locked. For partial locks use `lock([...])`.
      */
     get readonly(): boolean;
     set readonly(value: boolean);
-    get weekStartDay(): 'auto' | 0 | 1 | 2 | 3 | 4 | 5 | 6;
-    set weekStartDay(value: 'auto' | 0 | 1 | 2 | 3 | 4 | 5 | 6);
-    get minDate(): string | undefined;
-    set minDate(value: string | undefined);
-    get maxDate(): string | undefined;
-    set maxDate(value: string | undefined);
-    get disabledWeekdays(): number[] | undefined;
-    set disabledWeekdays(value: number[] | undefined);
-    get enableTransitions(): boolean;
-    set enableTransitions(value: boolean);
-    get inputSize(): string;
-    set inputSize(value: string);
-    get pickerMode(): 'date' | 'time' | 'datetime';
-    set pickerMode(value: 'date' | 'time' | 'datetime');
-    get timeFormatMask(): string;
-    set timeFormatMask(value: string);
-    get displayTimeFormatMask(): string | undefined;
-    set displayTimeFormatMask(value: string | undefined);
-    get timeStep(): number;
-    set timeStep(value: number);
-    get hourCycle(): 'h12' | 'h24' | undefined;
-    set hourCycle(value: 'h12' | 'h24' | undefined);
-    get isSecondsShown(): boolean | undefined;
-    set isSecondsShown(value: boolean | undefined);
-    get isNowButtonShown(): boolean | undefined;
-    set isNowButtonShown(value: boolean | undefined);
-    get timeDisplay(): 'rolls' | 'clock' | 'wheel' | 'compact';
-    set timeDisplay(value: 'rolls' | 'clock' | 'wheel' | 'compact');
-    get specialDates(): DecoratedDate[] | undefined;
-    set specialDates(value: DecoratedDate[] | undefined);
-    get disabledDates(): (Date | string)[] | undefined;
-    set disabledDates(value: (Date | string)[] | undefined);
-    get getDateMetadataCallback(): ((ctx: DayContext) => DayMetadata | null) | undefined;
-    set getDateMetadataCallback(value: ((ctx: DayContext) => DayMetadata | null) | undefined);
-    get badgeTooltipCallback(): ((data: DayContext) => string | null) | undefined;
-    set badgeTooltipCallback(value: ((data: DayContext) => string | null) | undefined);
-    get dayTooltipCallback(): ((data: DayContext) => string | null) | undefined;
-    set dayTooltipCallback(value: ((data: DayContext) => string | null) | undefined);
-    get customStylesCallback(): (() => string) | undefined;
-    set customStylesCallback(value: (() => string) | undefined);
-    get renderDayCallback(): ((data: DayContext) => HTMLElement | string | null) | undefined;
-    set renderDayCallback(value: ((data: DayContext) => HTMLElement | string | null) | undefined);
-    get renderDayContentCallback(): ((data: DayContext) => HTMLElement | string | null) | undefined;
-    set renderDayContentCallback(value: ((data: DayContext) => HTMLElement | string | null) | undefined);
-    get beforeDateSelectCallback(): ((ctx: SelectionContext) => Promise<BeforeSelectResult> | BeforeSelectResult) | undefined;
-    set beforeDateSelectCallback(value: ((ctx: SelectionContext) => Promise<BeforeSelectResult> | BeforeSelectResult) | undefined);
-    get beforeMonthChangedCallback(): ((context: MonthChangeContext) => Promise<BeforeMonthChangeResult> | BeforeMonthChangeResult) | undefined;
-    set beforeMonthChangedCallback(value: ((context: MonthChangeContext) => Promise<BeforeMonthChangeResult> | BeforeMonthChangeResult) | undefined);
-    get formatSummaryCallback(): ((data: SummaryContext) => string) | undefined;
-    set formatSummaryCallback(value: ((data: SummaryContext) => string) | undefined);
-    get getUnifiedHeaderCallback(): ((data: UnifiedHeaderContext) => string) | undefined;
-    set getUnifiedHeaderCallback(value: ((data: UnifiedHeaderContext) => string) | undefined);
-    get getMonthHeaderCallback(): ((data: MonthHeaderContext) => string) | undefined;
-    set getMonthHeaderCallback(value: ((data: MonthHeaderContext) => string) | undefined);
-    get dateMember(): string | undefined;
-    set dateMember(value: string | undefined);
-    get badgeTextMember(): string | undefined;
-    set badgeTextMember(value: string | undefined);
-    get badgeClassMember(): string | undefined;
-    set badgeClassMember(value: string | undefined);
-    get dayClassMember(): string | undefined;
-    set dayClassMember(value: string | undefined);
-    get badgeTooltipMember(): string | undefined;
-    set badgeTooltipMember(value: string | undefined);
-    get dayTooltipMember(): string | undefined;
-    set dayTooltipMember(value: string | undefined);
-    get isDisabledMember(): string | undefined;
-    set isDisabledMember(value: string | undefined);
-    get actionButtons(): ActionButton[] | undefined;
-    set actionButtons(value: ActionButton[] | undefined);
-    get customStrings(): Partial<LocaleStrings> | undefined;
-    set customStrings(value: Partial<LocaleStrings> | undefined);
-    get monthNames(): string[] | undefined;
-    set monthNames(value: string[] | undefined);
-    get weekdayNames(): string[] | undefined;
-    set weekdayNames(value: string[] | undefined);
+    /** Committed ranges (range mode). Assigning replaces the selection. */
     get selectedRanges(): DateRange[];
     set selectedRanges(ranges: DateRange[]);
+    /** Committed dates (multiple mode). Assigning replaces the selection. */
     get selectedDates(): Date[];
     set selectedDates(dates: Date[]);
+    /** Committed date (single mode). Assigning replaces the selection. */
     get selectedDate(): Date | null;
     set selectedDate(date: Date | null);
     /** Committed range start (read-only; set a range via `selectedRanges`). */
     get selectedStartDate(): Date | null;
     /** Committed range end (read-only; set a range via `selectedRanges`). */
     get selectedEndDate(): Date | null;
+    /** Selected time (time/datetime modes). */
     get selectedTime(): SelectedTime | null;
     set selectedTime(time: SelectedTime | null);
     /** Composed date+time; the setter accepts a Date or ISO string and splits it. */
     get selectedDatetime(): Date | null;
     set selectedDatetime(value: Date | string | null);
+    /** Descriptor for each visible month column (read-only). */
     get visibleMonths(): MonthDisplay[];
+    /** Anchor date (first-of-month) for each visible column (read-only). */
     get visibleMonthDates(): Date[];
+    /** The overall date span currently rendered across all columns (read-only). */
     get visibleDateRange(): {
         start: Date;
         end: Date;
     } | null;
     /** The picker's notion of "today", normalized to 00:00 local. */
     get today(): Date;
+    /** Whether the calendar is currently open. Assigning opens/closes it. */
     get isOpen(): boolean;
     set isOpen(value: boolean);
+    /**
+     * The live `DateRangePicker` engine instance this element wraps (or `undefined`
+     * before first connect / while detached). An escape hatch for advanced use —
+     * the engine is also a public export — and the same white-box hook the old
+     * `private picker` field exposed. Prefer the element's own methods/properties
+     * where they exist.
+     */
+    get picker(): DateRangePicker | undefined;
 }
+export {};

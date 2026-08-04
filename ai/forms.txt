@@ -2,17 +2,19 @@ FORM INTEGRATION
 ================
 
 Pass a Phoenix.HTML.FormField and the component fills in id, name, and the initial
-value. The picker is NOT form-associated (it lives in Shadow DOM), so the wrapper
-renders a hidden <input> named after the field, and the hook mirrors each pick
-into it (dispatching a native `input` event). So phx-change / phx-submit see the
-value just like a native input.
+value. The picker is a FORM-ASSOCIATED custom element (upstream v2.0.0-rc06): given
+a `name` it renders its OWN hidden <input> inside the enclosing <form> and keeps it
+in sync with every pick — across inline / floating / modal. So phx-change /
+phx-submit see the value like a native input, and it clears on form.reset().
 
-BECAUSE THE HIDDEN INPUT IS SYNCED BY THE HOOK, FORM INTEGRATION NEEDS hook={true}.
+FORMS NEED NO HOOK. The element submits its own value; you do NOT need hook={true}
+for a form to work (that was required in earlier wrapper versions, which rendered a
+wrapper-side hidden input the hook had to sync). Add hook={true} only when you also
+want server-side handle_event/3, push_update/3, or the property-only JSON inputs.
 
     <.simple_form for={@form} phx-change="validate" phx-submit="save">
       <.web_daterangepicker
         field={@form[:stay]}
-        hook={true}
         selection_mode="range"
       />
     </.simple_form>
@@ -21,40 +23,50 @@ WHAT `field` DOES
 -----------------
 Keenmate.WebDaterangepicker.FormHelpers.assign_from_field/1 derives from the FormField:
   - id    (from the field id)
-  - name  (the input name, e.g. "booking[stay]")
+  - name  (the input name, e.g. "booking[stay]") -> rendered ON the element
   - value (the field's current value -> initial selection)
 
 Explicit assigns WIN over the field-derived ones — pass id=/name=/value= to
 override any single piece.
 
-WHERE THE VALUE SHOWS UP
-------------------------
-The hidden input carries the value under the form name + field, exactly like a
-native input:
+WHERE THE VALUE SHOWS UP — STABLE ISO-8601
+------------------------------------------
+The submitted value is stable ISO-8601, INDEPENDENT of display_format_mask /
+date_format_mask (a server never sees a localized string):
 
-    params[form_name]["stay"]   #=> "2026-04-30 - 2026-05-04"
+    single      params[form_name]["stay"]  #=> "2026-06-15"
+    range       params[form_name]["stay"]  #=> "2026-06-15/2026-06-20"   (a "/" interval)
+    multiple    params[form_name]["stay"]  #=> "2026-06-15,2026-06-20"   (joined by ",")
 
-It's a STRING (the formattedValue), not a list — treat the field as a string in
-your changeset. Parse the endpoints yourself if you store them separately:
+It's a STRING under `iso` (the default) — treat the field as a string in your
+changeset. Split a range on "/":
 
     def handle_event("save", %{"booking" => %{"stay" => stay}}, socket) do
-      [from, to] = String.split(stay, " - ", parts: 2)
+      [from, to] = String.split(stay, "/", parts: 2)
       # Date.from_iso8601!(from), Date.from_iso8601!(to)
       ...
     end
 
-(single mode carries one "YYYY-MM-DD" string; range mode the "from - to" string.)
+NOTE: the range separator is "/" (ISO interval), NOT " - ". The LiveView event
+value forwarded by hook={true} (web_daterangepicker:change's `value`) is still the
+DISPLAY-formatted string, so it can differ from the submitted form value.
 
-DO I NEED hook={true} IN A FORM?
---------------------------------
-YES — unlike a natively form-associated control, this picker only writes into the
-hidden input via the hook. Without hook={true} the hidden input never updates, so
-phx-change/phx-submit would see a stale value. Always set hook={true} on a picker
-inside a form.
+value_format — CHOOSING THE SUBMITTED SHAPE
+-------------------------------------------
+value_format="iso"    (default) one field, as above.
+value_format="json"   one field, a JSON.stringify'd selection
+                      (scalar/object for single/range, array for multiple).
+value_format="array"  multiple name[] inputs — one per date; a range flattens to
+                      two consecutive atoms (start, end). Params then carry a LIST:
+                      params[form_name]["stay"] #=> ["2026-06-15", "2026-06-20"]
+
+value_format is a native attribute (no hook required). For a fully custom
+serialization there's the JS-only getValueFormatCallback property (set it in your
+own client-side phx-hook; the wrapper has no attribute for a JS function).
 
 SINGLE-DATE FIELD
 -----------------
-    <.web_daterangepicker field={@form[:birthday]} hook={true} rolling_year_range="-120,+0" />
+    <.web_daterangepicker field={@form[:birthday]} rolling_year_range="-120,+0" />
 
 Params then carry a single "YYYY-MM-DD" string.
 

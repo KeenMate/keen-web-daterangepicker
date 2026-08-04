@@ -4,7 +4,7 @@ defmodule Keenmate.WebDaterangepickerTest do
   defp events(socket), do: Phoenix.LiveView.Utils.get_push_events(socket)
 
   test "upstream_version/0 reports the bundled version" do
-    assert Keenmate.WebDaterangepicker.upstream_version() == "2.0.0-rc03"
+    assert Keenmate.WebDaterangepicker.upstream_version() == "2.0.0-rc06"
   end
 
   test "push_update/3 sends web_daterangepicker:update with a camelCased patch" do

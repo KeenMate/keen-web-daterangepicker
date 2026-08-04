@@ -6,7 +6,7 @@ keen_web_daterangepicker is a Phoenix LiveView wrapper for the
 LiveView. The upstream JS + CSS are bundled in the Hex package — no `npm install`.
 
 Bundled upstream version at runtime:
-  Keenmate.WebDaterangepicker.upstream_version()  #=> "2.0.0-rc03"
+  Keenmate.WebDaterangepicker.upstream_version()  #=> "2.0.0-rc06"
 
 1. INSTALL (Hex)
 ----------------
@@ -14,13 +14,13 @@ In mix.exs:
 
     def deps do
       [
-        {:keen_web_daterangepicker, "~> 1.0.0-rc"}
+        {:keen_web_daterangepicker, "~> 2.0.0-rc"}
       ]
     end
 
-NOTE ON THE CONSTRAINT: only 1.0.0-rc.* is published so far. A plain `~> 1.0`
-SKIPS pre-releases (SemVer), so until 1.0.0 is final you must opt into the
-release candidate with `~> 1.0.0-rc` (or pin an exact version). Then:
+NOTE ON THE CONSTRAINT: the current release is 2.0.0-rc.*. A plain `~> 2.0`
+SKIPS pre-releases (SemVer), so until 2.0.0 is final you must opt into the
+release candidate with `~> 2.0.0-rc` (or pin an exact version). Then:
 
     mix deps.get
 

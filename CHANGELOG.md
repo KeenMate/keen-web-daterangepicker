@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.0.0-rc.1] - 2026-08-04
+
+_Majors to **2.0** to track the upstream component's 2.x line. Bundles upstream `@keenmate/web-daterangepicker` `2.0.0-rc06`, spanning two upstream releases: the rc05 "core adoption" (the element rebuilt on [`@keenmate/web-components-core`](https://github.com/keenmate/web-components-core) / `BlissElement`) and the rc06 native form model. The **form integration changed** — the picker is now a first-class form control, so the wrapper's own hidden input is gone and forms no longer need a hook. This breaking change is what warrants the major bump; see "Changed" below before upgrading._
+
+### Changed — forms are now native (behavior change)
+
+- **`<web-daterangepicker>` submits its own value — the wrapper's hidden `<input>` is removed, and form integration no longer needs `hook={true}`.** The picker is now a form-associated custom element (upstream rc06): the wrapper renders `name` **on the element**, which then renders its own light-DOM hidden `<input>` inside the enclosing `<form>` and keeps it in sync with every pick — uniformly across `inline` / `floating` / `modal`, so a plain `<.web_daterangepicker field={@form[:stay]} />` participates in `phx-change` / `phx-submit` and `form.reset()` with **no hook**. (Previously the wrapper rendered a separate hidden input that only updated when `hook={true}` mirrored each pick into it, and an inline picker submitted nothing.) The hook is now only for server-side `handle_event/3`, `push_update/3` / `push_call/3`, and the property-only `custom_strings` / `special_dates`.
+- **The submitted value is now stable ISO-8601, independent of the display masks.** A single date submits as `"2026-06-15"`, a range as `"2026-06-15/2026-06-20"` (a `/` interval — **not** the old `" - "` join), multiple dates joined by `,`. **Servers that parse the submitted form value must expect this ISO shape.** The forwarded LiveView event value (`web_daterangepicker:change`'s `value`) is still the display-formatted `detail.formattedValue`, so it can differ from the submitted value.
+- **New `value_format` attribute** (`"iso"` default | `"json"` | `"array"`) chooses the serialization: `json` submits a `JSON.stringify`d selection; `array` submits multiple `name[]` inputs (a range flattens to `start`, `end`). Rendered as the native `value-format` attribute — no hook required.
+- **Bundled `@keenmate/web-daterangepicker` upgraded to `2.0.0-rc06`** (from `2.0.0-rc03`). `priv/static/daterangepicker.{js,css,d.ts}` re-cut from the rc06 dist; `Keenmate.WebDaterangepicker.upstream_version/0` now reports `"2.0.0-rc06"`. rc05 rebuilt the element on `@keenmate/web-components-core` (`BlissElement`) — the hand-rolled custom-element plumbing (`ATTRIBUTE_TABLE`, `observedAttributes`, `attributeChangedCallback`, the ~35 property/callback accessors) collapsed into a core `static inputs` + `static events` table, positioning routes through core (`@floating-ui/dom` dropped as a direct dependency), logging runs on core's category loggers. All internal to the JS: the `DateRangePicker` engine, CSS, and the `date-select` / `change` / `custom-action` events + their `detail` are unchanged. The dist bundles core + `@floating-ui/dom` **inline**, so the single-file `import "daterangepicker.js"` stays self-contained (no new npm dependency).
+
+### Added — via the bundled upstream rc06
+
+- **New element escape hatches (optional).** Managed `onDateSelect` / `onChange` / `onCustomAction` handler properties (assigning one behaves like `addEventListener` — the handler receives the `CustomEvent`), an `el.picker` getter exposing the live `DateRangePicker` engine, and `el.form` / `event.target.form` resolution (what drives the native `phx-change` delegation above). The wrapper hook uses `addEventListener` + property assignment, so these are additive — reach for them from your own client-side `phx-hook`.
+
+### Fixed — via the bundled upstream rc05
+
+- **The selection summary is now text-selectable** — day counts, prices, and booking-reference codes written via `show_summary/3` can be copied (the calendar root keeps `user-select: none` so drag-selecting a range never grabs page text).
+- **The rolling month/year selector no longer bleeds onto the sticky header** on a panel short enough to scroll.
+- **Badge tooltips no longer render off-screen** (a hovered badge's `transform: scale()` made it a fixed-positioning containing block, which the tooltip's offset-parent logic mishandled).
+- **Dual-path inputs now resolve property-wins over the attribute on upgrade** — a value seeded as *both* the initial attribute and a property (e.g. `disabled_dates` / `special_dates` rendered declaratively, then pushed via `push_update/3`) now applies the property. Fixed upstream in core's pre-upgrade property-vs-attribute ordering.
+
 ## [1.0.0-rc.1] - 2026-07-26
 
 _Initial release candidate — bundles upstream `@keenmate/web-daterangepicker` `2.0.0-rc03`._

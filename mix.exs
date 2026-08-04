@@ -1,7 +1,7 @@
 defmodule Keenmate.WebDaterangepicker.MixProject do
   use Mix.Project
 
-  @version "1.0.0-rc.1"
+  @version "2.0.0-rc.1"
   @source_url "https://github.com/keenmate/keen-web-daterangepicker"
 
   def project do

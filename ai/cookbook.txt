@@ -29,9 +29,11 @@ Dates are "YYYY-MM-DD" strings — never ISO timestamps.
 3. FORM FIELD with live validation
 -------------------------------------------------------------------------------
     <.simple_form for={@form} phx-change="validate" phx-submit="save">
-      <.web_daterangepicker field={@form[:stay]} hook={true} selection_mode="range" />
+      <.web_daterangepicker field={@form[:stay]} selection_mode="range" />
       <:actions><.button>Save</.button></:actions>
     </.simple_form>
+
+    # Forms need NO hook — the form-associated element submits its own value.
 
     def handle_event("validate", %{"booking" => params}, socket) do
       cs = Booking.changeset(%Booking{}, params) |> Map.put(:action, :validate)
@@ -39,8 +41,9 @@ Dates are "YYYY-MM-DD" strings — never ISO timestamps.
     end
 
     def handle_event("save", %{"booking" => %{"stay" => stay}}, socket) do
-      # stay is a "2026-04-30 - 2026-05-04" string (single mode: one date string)
-      [from, to] = String.split(stay, " - ", parts: 2)
+      # stay is stable ISO: a "2026-06-15/2026-06-20" string (single mode: one date).
+      # The range separator is "/", NOT " - ".
+      [from, to] = String.split(stay, "/", parts: 2)
       ...
     end
 
@@ -183,7 +186,7 @@ small client-side phx-hook. Pick the right tool:
   a FUNCTION of the date    -> getDateMetadataCallback  (this recipe)
 
 Put the callback hook on a PARENT element and set the callback on the child picker
-by id. That composes with hook={true} on the picker (events/forms keep working) —
+by id. That composes with hook={true} on the picker (events + push_update keep working) —
 phx-hook is one-per-element, so you don't stack it on the <web-daterangepicker>:
 
     <%!-- your LiveView render / .heex template --%>

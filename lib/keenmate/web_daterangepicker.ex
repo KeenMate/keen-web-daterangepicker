@@ -7,7 +7,7 @@ defmodule Keenmate.WebDaterangepicker do
   README for how to wire up the bundled JS, CSS, and the optional LiveView hook.
   """
 
-  @upstream_version "2.0.0-rc03"
+  @upstream_version "2.0.0-rc06"
 
   @typedoc """
   A single lock aspect for `lock/3` / `unlock/3` / `toggle_lock/3`.

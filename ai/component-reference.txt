@@ -28,14 +28,18 @@ IDENTITY / DATA
 ---------------
   id            - element id; also triggers phx-update="ignore" (server-updates.txt)
   field         - a Phoenix.HTML.FormField; fills id/name/value (see forms.txt)
-  name          - hidden input name (usually from `field`); renders a hidden <input>
+  name          - form field name (usually from `field`), rendered ON the element.
+                  The element is form-associated: it submits its own value under this
+                  name (its own hidden <input>) — NO hook needed for forms. (forms.txt)
   value         - initial value: a "YYYY-MM-DD" string, or a range string in range mode
+  value_format  - iso (default) | json | array. How the selection serializes into the
+                  submitted value (stable ISO-8601, mask-independent). (forms.txt)
 
 WRAPPER / LIVEVIEW (not upstream HTML attrs)
 --------------------------------------------
   hook          - true | "CustomHook" | false. true => "KeenWebDaterangepickerHook".
-                  Enables select/change/custom_action events + form sync + applies
-                  the property-only JSON inputs. (liveview-events.txt)
+                  Enables select/change/custom_action events + push_update/3 + applies
+                  the property-only JSON inputs. NOT needed for forms. (liveview-events.txt)
 
 CORE BEHAVIOR
 -------------

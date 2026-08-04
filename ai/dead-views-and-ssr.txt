@@ -27,18 +27,20 @@ WHAT NEEDS THE HOOK (and thus LiveView, or a manual hook)
 These features can't work in a pure dead view because they rely on the hook:
   - hook={true} events (select/change/custom_action)
   - push_update/3 (server-driven value/restriction changes)
-  - form integration (the hidden-input sync)
   - the property-only JSON inputs: special_dates, custom_strings
 Plain min/max, disabled_dates, disabled_weekdays, selection_mode, layout, a static
-`value`, and the name overrides month_names / weekday_names (native pipe-delimited
-attributes since rc03) all work with no hook.
+`value`, form integration (the element submits its own value — see below), and the
+name overrides month_names / weekday_names (native pipe-delimited attributes since
+rc03) all work with no hook.
 
 FORMS WITHOUT LIVEVIEW
 ----------------------
-The picker isn't natively form-associated, and in a pure dead view there's no hook
-to sync the hidden input on each pick. For a normal <form> POST you'd either add
-the hook manually or read the value with your own tiny script. If you're on
-LiveView, use field={@form[:stay]} with hook={true} (forms.txt) and it just works.
+The picker is a form-associated custom element (upstream rc06): given a `name` it
+renders its OWN hidden <input> and submits its selection with a normal <form> POST —
+no hook, no LiveView. It self-updates that input on every pick, so it "just works"
+in a dead view too (the element still upgrades client-side; only with JS entirely
+disabled is there no web component at all). On LiveView, field={@form[:stay]} gives
+you phx-change / phx-submit with no hook (forms.txt).
 
 WHAT THE WRAPPER HANDLES AUTOMATICALLY (LiveView morph safety)
 -------------------------------------------------------------
@@ -64,7 +66,8 @@ runtime for the widget itself (no GenServer/process).
 WHEN YOU DO WANT LIVEVIEW
 -------------------------
 Add hook={true} to get select/change/custom_action events (liveview-events.txt),
-push_update/3 (server-updates.txt), form sync (forms.txt), and the property-only
-inputs (dates-and-special-dates.txt). Those are the features that need the hook JS.
+push_update/3 (server-updates.txt), and the property-only inputs
+(dates-and-special-dates.txt). Those are the features that need the hook JS. (Forms
+do NOT — the element submits its own value natively; see forms.txt.)
 
 See also: getting-started.txt, forms.txt, server-updates.txt.

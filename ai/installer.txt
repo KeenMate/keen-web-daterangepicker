@@ -35,9 +35,10 @@ getting-started.txt Option B/C for the manual wiring.
 AFTER RUNNING
 -------------
 Rebuild assets as usual (mix assets.build / your esbuild watcher). Then hook={true}
-components, push_update/3, form sync, and the property-only JSON inputs
-(special_dates, custom_strings) will work. (month_names / weekday_names are native
-attributes since rc03 and don't need the hook.)
+components, push_update/3, and the property-only JSON inputs (special_dates,
+custom_strings) will work. (Forms don't need the hook — the element submits its own
+value natively. month_names / weekday_names are native attributes since rc03 and
+also don't need the hook.)
 
 WHEN YOU DON'T NEED IT
 ----------------------

@@ -4,6 +4,15 @@ Phoenix LiveView wrapper for [`@keenmate/web-daterangepicker`](https://github.co
 
 One package covers both plain HEEx and LiveView. The upstream JS + CSS are bundled, so no `npm install` is required.
 
+## What's New in v2.0.0-rc.1
+
+Majors to **2.0** to track the upstream component's 2.x line. Bundles upstream `@keenmate/web-daterangepicker` **v2.0.0-rc06**, spanning two upstream releases: the rc05 "core adoption" (the element rebuilt on [`@keenmate/web-components-core`](https://github.com/keenmate/web-components-core) / `BlissElement`) and the rc06 **native form model**. The headline change is form integration — read the first bullet before upgrading.
+
+- **Forms are now native — no hook needed, and the wrapper's hidden input is gone.** `<web-daterangepicker>` is now a form-associated custom element: the wrapper puts `name` **on the element**, which renders its own hidden `<input>` inside the `<form>` and keeps it in sync with every pick — across `inline` / `floating` / `modal`. So a plain `<.web_daterangepicker field={@form[:stay]} />` works with `phx-change` / `phx-submit` / `form.reset()` **without `hook={true}`** (previously forms required the hook to sync a wrapper-rendered hidden input, and inline pickers submitted nothing). **Behavior change:** the submitted value is now stable ISO-8601 — a range is `"2026-06-15/2026-06-20"` (a `/` interval, not the old `" - "` join); a server parsing form params must expect this. New `value_format` attr (`"iso"` | `"json"` | `"array"`) picks the shape.
+- **Upstream core rework (rc05), no wrapper API change.** The element's hand-rolled custom-element plumbing moved to the shared core (attribute parsing, reactivity, reflection, pre-upgrade property lifting); positioning routes through core (so `@floating-ui/dom` is no longer a separate concern), and logging moved onto core's category loggers. All internal — the bundled `daterangepicker.{js,css,d.ts}` were re-cut from the rc06 dist and `upstream_version/0` now reports `"2.0.0-rc06"`. The dist bundles core + floating-ui inline, so the single-file import stays self-contained (no new npm dependency).
+- **Fixes you get for free.** The selection summary is now text-selectable (copy day counts / prices / booking refs written via `show_summary/3`); the rolling month/year selector no longer bleeds over the sticky header; badge tooltips no longer render off-screen; and a dual-path input set as both attribute and property (e.g. `disabled_dates` / `special_dates` seeded declaratively then pushed) now resolves property-wins on upgrade.
+- **New upstream escape hatches (optional).** The element gains managed `onDateSelect` / `onChange` / `onCustomAction` handler properties (each receives the `CustomEvent`), an `el.picker` getter exposing the live engine, and `el.form` / `event.target.form` resolution. The wrapper's hook keeps using `addEventListener`, so these are purely additive — reach for them only in your own client-side `phx-hook`.
+
 ## What's New in v1.0.0-rc.1
 
 First release candidate. Bundles upstream `@keenmate/web-daterangepicker` **v2.0.0-rc03** — no `npm install`.
@@ -22,17 +31,17 @@ First release candidate. Bundles upstream `@keenmate/web-daterangepicker` **v2.0
 ```elixir
 def deps do
   [
-    {:keen_web_daterangepicker, "~> 1.0"}
+    {:keen_web_daterangepicker, "~> 2.0"}
   ]
 end
 ```
 
-> **Currently a release candidate.** Only `1.0.0-rc.*` is published so far, and Mix
-> skips pre-releases for a plain `~> 1.0` constraint. Until `1.0.0` is final, opt in by
+> **Currently a release candidate.** The current release is `2.0.0-rc.*`, and Mix
+> skips pre-releases for a plain `~> 2.0` constraint. Until `2.0.0` is final, opt in by
 > requiring the pre-release explicitly:
 >
 > ```elixir
-> {:keen_web_daterangepicker, "~> 1.0.0-rc"}
+> {:keen_web_daterangepicker, "~> 2.0.0-rc"}
 > ```
 
 ## Wire up the assets
@@ -218,16 +227,21 @@ The map keys follow the `*_member` attributes (`date_member`, `badge_text_member
 
 ### Form integration
 
-Pass a `Phoenix.HTML.FormField` and the component fills in `id`, `name`, and the initial value. Because the picker isn't form-associated, the wrapper renders a hidden input and the hook keeps it in sync — so **form integration needs `hook={true}`**:
+Pass a `Phoenix.HTML.FormField` and the component fills in `id`, `name`, and the initial value. The picker is a **form-associated custom element** (upstream v2.0.0-rc06): given a `name` it renders its own hidden `<input>` inside the `<form>` and keeps it in sync with every pick, so **form integration works with no hook** — including inline pickers:
 
 ```heex
 <.simple_form for={@form} phx-change="validate">
-  <.web_daterangepicker field={@form[:stay]} hook={true} selection_mode="range" />
+  <.web_daterangepicker field={@form[:stay]} selection_mode="range" />
 </.simple_form>
 ```
 
 `phx-change` and `phx-submit` then see the selected value in `params[form_name]["stay"]`
-just like a native input.
+just like a native input. The submitted value is **stable ISO-8601**, independent of the
+display masks — a single date is `"2026-06-15"`, a range is `"2026-06-15/2026-06-20"`, and
+multiple dates are joined by `,`. Set `value_format="json"` for a `JSON.stringify`d
+selection, or `value_format="array"` to submit multiple `name[]` inputs (a range flattens to
+`start`, `end`). Add `hook={true}` only when you also want server-side `handle_event/3`,
+`push_update/3`, or the property-only `custom_strings` / `special_dates`.
 
 ## Attributes
 
@@ -257,7 +271,7 @@ See the **[Theming guide](guides/theming.md)** for the three integration paths:
 
 ```elixir
 Keenmate.WebDaterangepicker.upstream_version()
-#=> "2.0.0-rc03"
+#=> "2.0.0-rc06"
 ```
 
 ## For LLMs and coding agents
